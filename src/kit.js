@@ -73,6 +73,6 @@ export class AdaptiveRes {
   tick(ms) {
     if (document.hidden || ms > 500) { this.n = this.sum = 0; return; } if (this.cool > 0) { this.cool--; return; }
     this.sum += ms; if (++this.n < 30) return; const a = this.sum / this.n; this.n = this.sum = 0;
-    if (a > 20 && this.s < this.L.length - 1) { this.s++; this.apply(); this.cool = 40; }
+    if (a > 20) { if (this.s < this.L.length - 1) { this.s++; this.apply(); this.cool = 40; } else this.lazy = true; }   // still slow at the lowest step: redraw shadows less often
   }
 }

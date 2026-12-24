@@ -257,5 +257,5 @@ export class View {
   tear() { this.tearT = 0; }
   intro() { this.focus = { d: 1, p: new V3(-3.6, 2.55, 6.6), t: new V3(-4.75, 1.05, 1.5) }; this.camK = 1; }
   lookAtCalendar(now) { this.focus = { d: now ? 0.001 : 1.2, p: new V3(CAL.x + 0.05, CAL.y + 0.08, CAL.z + 3.1), t: new V3(CAL.x, CAL.y - 0.42, CAL.z) }; if (now) this.camK = 1; }
-  render() { this.R.render(this.S, this.cam); }
+  render() { const M = this.R.shadowMap; if (this.ad.lazy) { M.autoUpdate = false; this.fr = (this.fr || 0) + 1; if (this.fr % 3 === 0) M.needsUpdate = true; } this.R.render(this.S, this.cam); }
 }

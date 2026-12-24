@@ -17,10 +17,12 @@ function go(a) {
   if (a === 'play') start(false); else if (a === 'quick') start(true); else if (a === 'restart') start();
   else if (a === 'pause') { if (mode === 'play') { mode = 'pause'; ui.show('pause'); audio.suspend(true); } }
   else if (a === 'resume') { mode = 'play'; ui.show(null); audio.suspend(false); }
-  else if (a === 'menu') { mode = 'menu'; audio.suspend(false); ui.lids(false); sim = new Sim(); view.reset(); ui.show('menu'); ui.caption('', '', 0.01); }
-  else if (a === 'ai') ui.show('ai');
+  else if (a === 'menu') { mode = 'menu'; audio.suspend(false); ui.lids(false); sim = new Sim(); view.reset(); ui.show('menu'); ui.hush(); }
+  else if (a === 'ai' || a === 'credits') ui.show(a);
 }
-ui.onGo(go); ui.bindVolumes(audio); ui.show('menu');
+let wins = 0; try { wins = Math.max(0, parseInt(localStorage.getItem('snc_nights')) || 0); } catch (e) { }
+const about = () => ['ai', 'credits'].some(i => !document.getElementById(i).hidden);
+ui.onGo(go); ui.bindVolumes(audio); ui.record(wins); ui.show('menu');
 
 const HEARD = { knock: -3.6, sing: -3.6, close: -3.6, chimney: 0.9, land: 0.9, bounce: 0.9, log: 0.9, fireOut: 0.9, door: 6.5, gift: 4.2, snip: 4.8, treeWakes: 4.8, creak: 4.8, throw: 6.5, feed: 6.5, carrot: 5.9, deerCome: 2, deerLand: 1, deerGone: 7 };
 const SFX = { knock: 'knock', sing: 'burst', close: 'close', chimney: 'chimney', land: 'land', bounce: 'bounce', log: 'log', fireOut: 'fireOut', door: 'door', noop: 'noop', ho: 'ho', hot: 'hot', lost: 'lost', gift: 'gift', split: 'split', grab: 'grab', throw: 'throw', feed: 'feed', carrot: 'grab', snip: 'snip', treeWakes: 'creak', creak: 'creak', deerCome: 'bells', deerLand: 'deerLand', deerGone: 'bells' };
@@ -41,17 +43,17 @@ function onEvent(e) {
   if (e.type === 'hot') ui.float('Too warm!', view.project(e.x, 1.7, e.z), 'ho');
   if (e.type === 'ho') { ui.float('HO HO HO!', view.project(e.x, 1.8, e.z), 'ho'); const r = view.san.find(s => s.id === e.id); if (r) r.hoT = 0.75; }
   if (e.type === 'noop') ui.float('...mumble...', view.project(sim.player.x, 1.8, sim.player.z), 'z');
-  if (e.type === 'lost') { mode = 'lost'; endT = 0; ui.clearMarks(); const w = { window: 'The carolers did it. They are very proud.', fire: `Santa did it. All ${Math.max(1, sim.santasIn)} of him.`, gift: 'The presents did it. They started a family.', tree: 'The tree did it. It has outgrown the house.', roof: 'The reindeer did it. Eight hooves would have been plenty.' }; losses++; ui.text('#lost .when', `It is ${sim.clock()}. Morning is a long way off.`); ui.text('#lost .why', w[sim.culprit()]); setTimeout(() => { if (mode === 'lost') for (const s of sim.santas.slice(0, 4)) if (s.st === 'in') ui.float('...', view.project(s.x, 1.9, s.z), 'ho'); }, 900); }
-  if (e.type === 'won') { losses = 0; mode = 'won'; endT = 0; ui.clearMarks(); audio.play('alarm', { x: -5.8 }); }
+  if (e.type === 'lost') { mode = 'lost'; endT = 0; ui.clearMarks(); ui.hush(); const w = { window: 'The carolers did it. They are very proud.', fire: sim.santasIn > 1 ? `Santa did it. All ${sim.santasIn} of him.` : 'Santa did it. He is not even sorry.', gift: 'The presents did it. They started a family.', tree: 'The tree did it. It has outgrown the house.', roof: 'The reindeer did it. Eight hooves would have been plenty.' }; losses++; ui.text('#lost .when', `It is ${sim.clock()}. Morning is a long way off.`); ui.text('#lost .why', w[sim.culprit()]); setTimeout(() => { if (mode === 'lost') for (const s of sim.santas.slice(0, 4)) if (s.st === 'in') ui.float('...', view.project(s.x, 1.9, s.z), 'ho'); }, 900); }
+  if (e.type === 'won') { ui.hush(); losses = 0; wins++; try { localStorage.setItem('snc_nights', wins); } catch (x) { } ui.record(wins); ui.text('#won .twist', wins === 1 ? 'It is still December 24.' : `It is still December 24. That makes ${wins} of them.`); mode = 'won'; endT = 0; ui.clearMarks(); audio.play('alarm', { x: -5.8 }); }
 }
 // ---- input ----
 const MOVE = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 addEventListener('keydown', e => {
   if (e.target.matches && e.target.matches('input') && MOVE[e.code]) return; if (MOVE[e.code] || e.code === 'Space') e.preventDefault(); if (e.repeat) return; keys.add(e.code);
   const act = ['Space', 'Enter', 'KeyE'].includes(e.code);
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') go('pause'); else if (mode === 'pause') go('resume'); else if (!document.getElementById('ai').hidden) go('menu'); return; }
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') go('pause'); else if (mode === 'pause') go('resume'); else if (about()) go('menu'); return; }
   if (!act || (e.code === 'Enter' && document.activeElement instanceof HTMLButtonElement)) return;
-  if (mode === 'play') actQ = true; else if (mode === 'pause') go('resume'); else if (mode === 'menu') { if (document.getElementById('ai').hidden) go('play'); else go('menu'); } else if ((mode === 'lost' && endT > 0.7) || (mode === 'won' && !document.getElementById('won').hidden)) start();
+  if (mode === 'play') actQ = true; else if (mode === 'pause') go('resume'); else if (mode === 'menu') { if (about()) go('menu'); else go('play'); } else if ((mode === 'lost' && endT > 0.7) || (mode === 'won' && !document.getElementById('won').hidden)) start();
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); if (mode === 'play' && !DBG) go('pause'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play') go('pause'); audio.suspend(true); } else if (mode !== 'pause') audio.suspend(false); });
