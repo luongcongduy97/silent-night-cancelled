@@ -8,7 +8,8 @@
     "build": "node tools/build.mjs",
     "balance": "node tools/balance.mjs",
     "physics": "node tools/physics.mjs",
-    "test": "node tools/physics.mjs && node tools/smoke.mjs"
+    "story": "node tools/story.mjs",
+    "test": "node tools/physics.mjs && node tools/story.mjs && node tools/smoke.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/quicksand": "5.3.1",

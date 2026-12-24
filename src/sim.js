@@ -8,7 +8,7 @@ export const BOXES = [                          // solid furniture on the floor 
   { id: 'logs', x0: 2.45, x1: 3.35, z0: -3.4, z1: -2.6 },
   { id: 'tree', x0: 4.1, x1: 5.5, z0: -3.4, z1: -1.7 },
 ];
-const TREE = BOXES[3], sizeTree = g => { const w = 0.62 + 0.5 * g; TREE.x0 = 4.8 - w; TREE.x1 = 4.8 + w; TREE.z1 = -1.75 + 0.75 * g; };
+const BED = BOXES[0], TREE = BOXES[3], sizeTree = g => { const w = 0.62 + 0.5 * g; TREE.x0 = 4.8 - w; TREE.x1 = 4.8 + w; TREE.z1 = -1.75 + 0.75 * g; };
 export const SPOTS = {                          // where to stand (x, z), reach (r), and where the thing itself is (ox, oy, oz)
   window: { x: -3.6, z: -2.75, r: 1.75, ox: -3.6, oy: 2.45, oz: -3.3 },
   fire: { x: 0.9, z: -1.85, r: 1.6, ox: 0.9, oy: 1.0, oz: -2.5 },
@@ -17,7 +17,10 @@ export const SPOTS = {                          // where to stand (x, z), reach 
   basket: { x: 5.35, z: 2.55, r: 1.2, ox: 5.95, oy: 0.5, oz: 2.95 },
 };
 // when each disturbance joins in (seconds of a full-length night), and when all of them arrive together: 5:00 AM
-export const CUE = { santas: 28, gifts: 72, tree: 118, deer: 162, rush: 250 };
+export const CUE = { santas: 28, gifts: 72, tree: 118, deer: 162, rush: 250, hat: 200, bare: 276, corner: 850 / 3 };   // the last three belong to the third night: 4:00, 5:31 and 5:40 AM
+// The third night turns round at 5:40: five things to do, the opposite of everything so far, in any order. [spot, icon, words]
+export const ROUSE = [['window', 'window', 'Open the window'], ['tree', 'snip', 'Drop the shears'], ['gift', 'gift', 'Open it'], ['fire', 'log', 'Put the fire out'], ['basket', 'deer', 'Call them']], ROUSE_SEC = 45;
+export const GREEN = { x: 2.9, z: -1.95 };       // where the present from 1999 stands: it cannot be picked up
 // Balance knobs in one place: [start of night, end of night] seconds, loudness per second, and what a scare costs. Tuned with tools/balance.mjs.
 export const TUNE = { win: [10.5, 10.5], gift: [20, 17], tree: [36, 30], deer: [17, 15.5], fire: [26, 22], rush: 1.5, loud: 0.86, calm: 2.9, cap: 4.8, capRush: 3.2, scare: 2 };
 export const DOOR = { x: 6.5, z: 0.9 };
@@ -63,6 +66,7 @@ export class Sim {
     this.gifts = []; this.giftT = CUE.gifts; this.hold = { kind: null, n: 0, ids: [] };
     this.tree = { g: 0, on: false }; sizeTree(0);
     this.deer = { st: 'none', t: CUE.deer, n: 1, visits: 0 }; this.rush = this.ten = false; this.mercy = clamp(this.opts.mercy || 0, 0, 3);
+    this.chapter = this.opts.chapter || 1; this.stage = 'night'; this.woken = {}; this.hat = this.bare = this.green = false; BED.z1 = this.opts.cot ? 4.2 : 2.55;   // a small bed in front of the big one leaves no way round
   }
   get k() { return clamp(this.t / this.night, 0, 1); }            // progress of the night 0..1
   get tt() { return this.t * NIGHT / this.night; }                // schedule time, so a shortened test night keeps the same script
@@ -87,7 +91,7 @@ export class Sim {
     return best;
   }
   usable(id) {
-    const h = this.hold;
+    const h = this.hold; if (this.stage === 'wake') return ROUSE.some(q => q[0] === id) && !this.woken[id];
     if (id === 'window') return this.win.state === 'open' || this.win.state === 'knock';
     if (id === 'fire') return this.fire.fuel < 0.72;
     if (id === 'tree') return this.tree.g > 0.1;
@@ -99,9 +103,10 @@ export class Sim {
   act() {
     if (this.phase !== 'play') return;
     const p = this.player, id = this.context(), h = this.hold; p.inBed = false;
-    if (!id) { this.emit('noop'); return; }
+    if (!id) { this.emit(this.green && Math.hypot(p.x - GREEN.x, p.z - GREEN.z) < 1.4 ? 'notYet' : 'noop'); return; }
     const g = id === 'gift' ? this.nearGift() : null, o = g ? { ox: g.x, oz: g.z } : SPOTS[id];
     p.act = 0.3; p.face = Math.atan2(o.ox - p.x, o.oz - p.z);
+    if (this.stage === 'wake') { this.rouse(id); return; } if (id === 'basket' && this.bare) { this.corner(); return; }
     if (id === 'window') { this.emit('close', { early: this.win.state === 'knock', n: this.win.n }); this.win.state = 'muffled'; this.win.t = 3.2; }
     else if (id === 'fire') { const was = this.fire.fuel; this.fire.fuel = Math.min(1, was + 0.5); this.emit('log', { lit: was <= 0 }); }
     else if (id === 'tree') { this.tree.g = Math.max(0, this.tree.g - 0.3); sizeTree(this.tree.g); this.emit('snip', { g: this.tree.g }); }
@@ -230,7 +235,7 @@ export class Sim {
     this.giftT -= dt * (this.tt / Math.max(1e-6, this.t));
     if (this.giftT <= 0) {
       const inRoom = this.giftsIn; this.giftT = (this.rush ? 10 * TUNE.rush : lerp(...TUNE.gift, this.k)) * this.rr(0.85, 1.15) * (inRoom ? 1.5 : 1);
-      if (inRoom < 8) { const n = this.rush ? 2 : 1 + (this.k > 0.62 ? 1 : 0); for (let i = 0; i < n; i++) this.addGift(this.rr(0.5, 4), this.rr(-0.6, 2.4), 4.2, -1.6); this.emit('gift', { n }); if (!this.seen.gift) this.seen.gift = 1; }
+      if (inRoom < 8) { const n = this.rush ? 2 : 1 + (this.k > 0.62 ? 1 : 0); for (let i = 0; i < n; i++) this.addGift(this.rr(0.5, 4), this.rr(-0.6, 2.4), 4.2, -1.6); this.emit('gift', { n }); if (this.chapter === 3 && !this.green) { this.green = true; this.emit('green'); } if (!this.seen.gift) this.seen.gift = 1; }
     }
     for (let i = this.gifts.length - 1; i >= 0; i--) {
       const g = this.gifts[i]; g.t += dt;
@@ -261,8 +266,32 @@ export class Sim {
     if (this.win.state === 'quiet') this.win.t = Math.min(this.win.t, 0.8); this.drop.t = Math.min(this.drop.t, 2); this.giftT = Math.min(this.giftT, 3); this.tree.g = Math.min(1, this.tree.g + 0.12); if (this.deer.st === 'none') this.deer.t = Math.min(this.deer.t, 4.5);
   }
 
+  // ---- the third night ----
+  stepStory() {
+    const t = this.tt, D = this.deer; if (!this.hat && t >= CUE.hat) { this.hat = true; this.emit('hat'); }
+    if (t >= CUE.bare) { this.bare = true; if (D.st === 'none') D.t = Math.min(D.t, 0); }      // the last carrot is gone, and they are on their way
+    if (t >= CUE.corner) this.corner();
+  }
+  corner() {   // 5:40. Everything the night was made of is gone at once; what is left are five things he has kept shut
+    const p = this.player, at = L => L.map(o => ({ x: o.x, z: o.z })); this.emit('corner', { santas: at(this.santas), gifts: at(this.gifts) });
+    this.stage = 'wake'; this.t = CUE.corner / NIGHT * this.night; this.noise = this.rate = 0; this.sources = {}; this.rush = false; this.bare = true; p.inBed = false; p.path = p.goal = null;
+    this.santas = []; this.gifts = [{ id: this.nextId++, st: 'in', t: 0, fx: 0, fz: 0, x: -0.3, z: 1.9, life: 1e9, c: 5 }]; this.hold = { kind: null, n: 0, ids: [] };
+    this.win = { state: 'quiet', t: 1e9, n: 7, visits: 9, age: 0 }; this.fire = { fuel: 1, hot: 1 }; this.drop = { t: 1e9, warn: 0, n: 0 }; this.tree.on = true; this.tree.g = clamp(this.tree.g, 0.3, 0.5); sizeTree(this.tree.g); Object.assign(this.deer, { st: 'none', t: 1e9 });
+  }
+  rouse(id) {
+    this.woken[id] = true; const n = Object.keys(this.woken).length;
+    if (id === 'window') Object.assign(this.win, { state: 'open', age: 0 }); else if (id === 'tree') { this.tree.g = 1; sizeTree(1); } else if (id === 'fire') this.fire.fuel = 0; else if (id === 'gift') this.gifts[0].open = true; else Object.assign(this.deer, { st: 'stomp', n: 5, age: 0 });
+    this.noise = n * 100 / ROUSE.length; this.emit('rouse', { id, n });
+  }
+  stepWake(dt, inp) {   // the last twenty minutes last three quarters of a real minute
+    if (this.noise >= 100) { this.phase = 'awake'; this.emit('awake'); return; }
+    this.t += dt * this.night * (1 - CUE.corner / NIGHT) / ROUSE_SEC; this.win.age += dt; this.deer.age = (this.deer.age || 0) + dt; this.movePlayer(dt, inp); if (inp.act) this.act();
+    if (this.t >= this.night && this.noise < 100) { this.phase = 'won'; this.emit('won', { loop: true }); }      // the fifth thing counts, even on the last stroke
+  }
+
   // ---- what the HUD should point at: every active problem, always ----
   alerts() {
+    if (this.stage === 'wake') return ROUSE.filter(q => !this.woken[q[0]]).map(([id, icon, text]) => ({ id, icon, text, first: true, aid: true }));
     const A = [], w = this.win;
     if (w.state === 'open' || w.state === 'knock') A.push({ id: 'window', icon: 'window', text: 'Close the window!', hot: w.state === 'open', first: this.seen.window === 1 });
     if (this.seen.fire && this.fire.fuel < 0.3) A.push({ id: 'fire', icon: 'log', text: 'Feed the fire!', hot: this.fire.fuel <= 0, first: this.seen.fire !== 2, fuel: this.fire.fuel });
@@ -276,10 +305,12 @@ export class Sim {
 
   step(dt, inp = {}) {
     if (this.phase !== 'play') return;
+    if (this.stage === 'wake') { this.stepWake(dt, inp); return; }
     this.t += dt;
-    this.movePlayer(dt, inp); if (inp.act) this.act();
+    this.movePlayer(dt, inp); if (inp.act) this.act(); if (this.stage === 'wake') return;
     this.stepRush(); this.stepWindow(dt); this.stepSantas(dt); this.stepGifts(dt); this.stepTree(dt); this.stepDeer(dt); this.stepNoise(dt);
-    if (this.noise >= 100) { this.phase = 'lost'; this.emit('lost'); }
+    if (this.noise >= 100) { this.phase = 'lost'; this.emit('lost'); return; }
+    if (this.chapter === 3) this.stepStory();
     else if (this.t >= this.night) { this.phase = 'won'; this.emit('won'); }
   }
   culprit() { let b = 'window', v = -1; for (const id in this.damage) if (this.damage[id] > v) { v = this.damage[id]; b = id; } return b; }

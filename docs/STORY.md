@@ -1,10 +1,10 @@
 # SILENT NIGHT (CANCELLED): kịch bản cốt truyện
 
-> **Spoiler toàn bộ.** Đây là kịch bản đề xuất, chưa lập trình. Lời thoại trong game để tiếng Anh cho khớp với game hiện tại.
+> **Spoiler toàn bộ.** Kịch bản này đã được đưa vào game, đủ ba đêm và hai cái kết. Lời thoại nằm trong `src/story.js`, các cảnh trong `src/scenes.js`, luật của đêm 3 trong `src/sim.js`.
 
-## 0. Cốt truyện hiện tại
+## 0. Cốt truyện trước khi sửa
 
-Bạn chỉ muốn ngủ đến 6 giờ, năm thứ quấy rối kéo đến, và khi xé tờ lịch ngày 24 thì bên dưới vẫn là 24. Cú lật này đang đứng một mình: không có gì gài trước, không trả lời "vì sao", và từ lần thắng thứ hai chỉ còn là một con số đếm.
+Bạn chỉ muốn ngủ đến 6 giờ, năm thứ quấy rối kéo đến, và khi xé tờ lịch ngày 24 thì bên dưới vẫn là 24. Cú lật đó đứng một mình: không có gì gài trước, không trả lời "vì sao", và từ lần thắng thứ hai chỉ còn là một con số đếm.
 
 ## 1. Ý tưởng lõi
 
@@ -43,7 +43,7 @@ Bạn chỉ muốn ngủ đến 6 giờ, năm thứ quấy rối kéo đến, v�
 
 ## 4. Kịch bản ba đêm
 
-Số thứ tự đêm lấy theo số lần thắng (game đã lưu sẵn). Các mốc giờ bám theo lịch xuất hiện trong `src/sim.js`, trừ 4:00 và 5:40 là mốc mới.
+Thắng một đêm thì sang đêm kế. Game nhớ đang ở đêm nào (`snc_story` trong bộ nhớ trình duyệt), và menu cho chọn lại những đêm đã mở. Mỗi đêm mở đầu bằng cận cảnh lò sưởi: bốn chiếc tất có tên và chiếc đồng hồ đứng ở 12:10. Các mốc giờ bám theo lịch xuất hiện trong `src/sim.js`, trừ 4:00 và 5:40 là mốc mới.
 
 ### Đêm 1: "All was calm" (hài, gài manh mối)
 
@@ -93,12 +93,12 @@ Chơi như cũ, nhưng mỗi mốc là một mảnh của đêm 1999.
 | 1:26 | Một hộp quà xanh không nhặt được: TO SAMMY. DON'T OPEN TILL I'M BACK. |
 | 2:21 | "Too small for the star. Next year." |
 | 3:14 | "We don't have ANY carrots! They'll starve!" Rồi: *You asked.* (**Lật 5**) |
-| 4:00 | Camera lia qua người tuyết và cột đèn: He left his hat. It was only five minutes. |
+| 4:00 | Ba khung hình: người tuyết (He left his hat.), cột đèn (It was only five minutes.), đồng hồ lò sưởi (12:10. Then the phone rang.) |
 | 5:00 | Everybody is here. Except him. |
 
 #### 5:40: cú lật chính
 
-Người chơi đến giỏ cà rốt: **trống**. Anh đã ném hết. Tuần lộc giậm chân. Hộp nhạc tắt. Cửa hé ra, một đôi ủng vàng nhỏ.
+Suốt đêm 3 giỏ cà rốt vơi dần theo từng củ ném đi. Đến lúc này nó **trống**. Mọi thứ của giấc mơ tan biến cùng lúc, hộp nhạc tắt. Cửa hé ra, một đôi ủng vàng nhỏ.
 
 > "Dad? We're out of carrots."
 > "I'll just go to the corner. Five minutes."
@@ -106,15 +106,15 @@ Người chơi đến giỏ cà rốt: **trống**. Anh đã ném hết. Tuần 
 
 Người chơi đã nghe câu "five minutes", đã thấy cột đèn buộc nơ đỏ ở góc đường. Không cần giải thích thêm.
 
-Thanh **NOISE** về 0 và đổi thành **WAKE UP**. Đồng hồ chậm lại, khoảng 45 giây thật cho 20 phút trong game. Năm bong bóng hiện lên với hành động ngược lại. Mỗi việc nạp một phần năm thanh, làm theo thứ tự nào cũng được:
+Thanh **NOISE** về 0 và đổi thành **WAKE UP**. Đồng hồ chậm lại, khoảng 45 giây thật cho 20 phút trong game. Pip đi dọc theo dấu chân cũ về phía cột đèn, thỉnh thoảng ngoái lại: đó là chiếc đồng hồ đếm ngược. Năm bong bóng hiện lên với hành động ngược lại. Mỗi việc nạp một phần năm thanh, làm theo thứ tự nào cũng được:
 
 | Hành động | Điều xảy ra |
 |---|---|
 | Open the window | Tiếng hát ùa vào. Gran: "We're on our way, love." |
-| Drop the shears | Cây vươn cao. Vạch đo chiều cao trên khung cửa: PIP 3… 5… 7. |
+| Drop the shears | Cây vươn cao. Trên tấm ván đo chiều cao cạnh cửa: PIP 3… 5… 7, vạch 7 ngang đúng vạch SAMMY 7. *Exactly as tall as you were.* |
 | Open it | Tranh Pip vẽ "DAD AS SANTA". Gương mặt là của Sam. |
 | Put the fire out | Santa cuối cùng chui xuống lò nguội và tháo râu: **mặt của Sam**. Bố trông giống hệt anh; khuôn mặt anh tìm suốt 27 năm ở ngay trong gương. *"It was the ice, Sammy. It was never the carrots. Go get your girl."* |
-| Call them | Cả đàn tuần lộc cùng giậm. |
+| Call them (giỏ cà rốt trống) | Cả đàn tuần lộc cùng giậm. *Come on, then. All of you. LOUDER.* |
 
 Thanh đầy, anh mở mắt, màn hình hiện **Wide awake.** Đó đúng là màn thua suốt từ đầu, giờ là màn thắng.
 
@@ -164,37 +164,30 @@ Nhờ vậy người chơi biết "thức dậy" thì thấy được sự thậ
 
 ## 7. Bảng gài và trả
 
-| Manh mối | Lúc đầu trông như | Cuối cùng là | Đã có trong game? |
+| Manh mối | Lúc đầu trông như | Cuối cùng là | Có sẵn trước khi sửa? |
 |---|---|---|---|
 | "One night is about five minutes." (menu) | Hướng dẫn | "Five minutes" của bố | Có |
 | Lịch ngày 24 | Trang trí | Tờ lịch không ai xé | Có |
 | Đồng hồ lò sưởi đứng im ở khoảng 12:10 | Đồ trang trí | Giờ điện thoại reo | Có |
-| Dấu chân từ cửa đi ra | Cảnh tuyết | Bước chân của bố | Có (tuyết lấp: mới) |
+| Dấu chân từ cửa đi ra | Cảnh tuyết | Bước chân của bố | Có, thêm cảnh tuyết lấp |
 | Người tuyết đội mũ, quàng khăn | Dễ thương | Mũ và khăn của bố | Có |
 | Cột đèn buộc nơ đỏ | Đồ Noel | Góc đường tai nạn | Có |
-| Bốn chiếc tất, một chiếc giường | Trang trí | Bốn người | Có (tên: mới) |
-| Giỏ cà rốt đầy | Vật phẩm | Mặc cảm, rồi cạn | Có (cạn: mới) |
+| Bốn chiếc tất, một chiếc giường | Trang trí | Bốn người | Có, thêm tên |
+| Giỏ cà rốt đầy | Vật phẩm | Mặc cảm, rồi cạn | Có, thêm chỗ cạn dần |
 | Santa mỗi ông một mặt | Cho đa dạng | Không nhớ mặt bố | Có |
 | Hộp nhạc Silent Night | Nhạc nền | Pip vặn bên giường | Có |
 | Cây lớn mãi | Trò đùa | Năm tháng, và Pip | Có |
 | "Wide awake." | Thua | Thắng | Có |
 
-## 8. Làm đến đâu tuỳ thời gian
+## 8. Phần nào nằm ở đâu
 
-1. **Chỉ chữ (nhỏ):** lời dẫn theo đêm, dòng thêm ở màn thua, "...almost.", "we have lots." Sửa `src/main.js`, `src/ui.js`.
-2. **Đạo cụ (vừa):** mặt sau tờ lịch, tên trên tất, thẻ quà, hộp quà xanh. Sửa `src/house.js`, `src/view.js`.
-3. **Cú lật (lớn):** pha `wake` trong `src/sim.js`, Pip (dùng lại model `sleeper`), giường nhỏ, hai cái kết, cập nhật `tools/smoke.mjs`.
-
-### Bản một đêm (hợp với giám khảo jam chỉ chơi một lượt)
-
-Bỏ đêm 1 và 2, rải manh mối vào một đêm:
-
-| Giờ | Nhịp truyện |
+| Phần | Tệp |
 |---|---|
-| 12:00 | "Five minutes, Sammy." |
-| 1:26 | Thẻ quà TO DAD. FROM PIP. |
-| 3:14 | "We don't have ANY carrots!" |
-| 5:00 | Everybody is here. Except him. |
-| 5:40 | Cú lật chính và hai cái kết |
+| Lời dẫn từng đêm, dòng ở màn thua, lưu tiến độ | `src/story.js` |
+| Các cảnh ngắn: mở màn, 4:00, 5:40, năm việc, hai cái kết | `src/scenes.js` |
+| Đêm 3: giỏ cạn, mốc 5:40, năm việc đảo ngược, 45 giây cuối | `src/sim.js` |
+| Pip, bố, Sam người lớn, Santa không mặt, hộp nhạc | `src/people.js` |
+| Tên trên tất, mặt sau tờ lịch, tranh, ván đo, giường nhỏ | `src/house.js` |
+| Ánh sáng buổi sáng, góc máy, diễn xuất | `src/view.js` |
 
-Bản này vẫn cần làm phần "Cú lật" ở trên, nhưng bỏ được phần lớn đạo cụ và lời dẫn theo đêm.
+`npm run story` kiểm tra luật của đêm 3 không cần trình duyệt. `npm test` chơi cả ba đêm và hai cái kết trong Chromium.

@@ -2,16 +2,17 @@
 import * as THREE from 'three';
 import { AdaptiveRes, TAU, backOut, cl, lerp, rr, smooth } from './kit.js';
 import { DETAIL } from './sculpt.js';
-import { MAT, baubleGeo, caroler, carrot, clodGeo, cookieGeo, gift, mesh, reindeer, santa, shears, sleeper, twigGeo } from './people.js';
-import { Bulbs, Contact, Flames, glow, groundOut, outside, sky } from './decor.js';
-import { BACK, CAL, FX, WX, WW, WY0, WY1, breast, calendarFrame, calendarPage, curtain, door, embers, fireLogs, furniture, logGeo, mantel, pictures, quilt, roof, rug, sashes, shell, tree } from './house.js';
+import { MAT, baubleGeo, caroler, carrot, clodGeo, cookieGeo, gift, mesh, musicBox, pip, reindeer, santa, shears, sleeper, twigGeo } from './people.js';
+import { Bulbs, Contact, Flames, glow, groundOut, outside, sky, track } from './decor.js';
+import { BACK, CAL, FX, WX, WW, WY0, WY1, breast, calendarFrame, calendarPage, cot, curtain, door, drawing, embers, fireLogs, furniture, logGeo, mantel, marks, note, pictures, quilt, roof, rug, sashes, shell, tag, tree } from './house.js';
 import { M } from './kit.js';
 import { CLOCK, WIND, reflections } from './skins.js';
 import { DOT, FLAKE, Loose, Moonbeam, NEEDLE, NOTE, PAPER, PUFF, Particles, SPARK, SPLAT, STAR, STEP, Snowfall, bubble } from './fx.js';
 import { Drag, Hinge, Spring, World, outOf, wob, wob2 } from './physics.js';
 import { Post } from './post.js';
-import { BOXES, SPOTS, DOOR, MAX_GIFTS, MAX_SANTAS } from './sim.js';
-const V3 = THREE.Vector3, FOV = 30, { abs, cos, exp, floor, hypot, max, min, sin, PI } = Math;
+import { BOXES, CUE, GREEN, NIGHT, SPOTS, DOOR, MAX_GIFTS, MAX_SANTAS } from './sim.js';
+import { NIGHTS, TAGS } from './story.js';
+const V3 = THREE.Vector3, FOV = 30, H = Math.PI / 2, { abs, cos, exp, floor, hypot, max, min, sin, PI } = Math;
 const BEDQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V3(0, 0, -1), new V3(-1, 0, 0), new V3(0, 1, 0)));   // on his back, head on the pillow
 const SOOT = ['#3a3437', '#57504f', '#241f22'], FIRE = ['#ffb02e', '#ff7a1f', '#ffe27a'], GOLDS = ['#ffe08a', '#fff4cf', '#ffc24a'], LEAVES = ['#2f8a4e', '#3fae62', '#256b3d', '#74b457'], GLASS = ['#d8232f', '#f2bd38', '#2f6fd0', '#e6e9f2', '#b02a86', '#2fa368'], NOTES = ['#ffd86b', '#8fe0ff', '#ff9fb0', '#a8f0b0'];
 const angle = (a, b) => { let d = (a - b + PI) % TAU - PI; return d < -PI ? d + TAU : d; };       // the short way round
@@ -26,6 +27,12 @@ const ACTS = {
   noop: [0.6, [[0, 0], [0.3, -0.45], [0.6, 0.2], [1, 0]], [[0, 0], [0.4, 0.12], [1, 0]]],
 };
 export { CAL };
+const SHOTS = {   // [where the camera is, what it looks at]
+  bed: [[-3.6, 2.55, 6.6], [-4.75, 1.05, 1.5]], mantel: [[1.05, 2.35, 1.1], [0.92, 2.02, -2.6]], clock: [[1.0, 2.62, -1.05], [0.92, 2.46, -2.74]], floor: [[-1.16, 3.6, 0.9], [-1.16, 0.05, -0.95]], santa: [[0.7, 1.75, 4.6], [1.05, 0.95, -0.9]],
+  snowman: [[-10.4, 1.5, 7.9], [-8.55, 1.02, 2.5]], lamp: [[7.9, 1.55, 6.9], [9.05, 0.95, 0.2]], tracks: [[7.9, 1.75, 7.6], [8.85, 0.42, 0.8]], door: [[2.75, 1.55, 5.4], [5.85, 0.7, 1.05]],
+  window: [[-3.0, 2.35, 2.4], [-3.55, 2.25, -3.6]], tree: [[1.7, 3.2, 10.4], [4.0, 2.75, -2.2]], marks: [[4.0, 1.4, 0.7], [6.4, 1.2, -0.36]], paper: [[-0.1, 1.8, 6.2], [-0.3, 1.33, 1.9]], hearth: [[1.9, 1.75, 3.0], [0.85, 0.95, -1.7]], face: [[1.25, 1.55, 1.15], [0.92, 1.28, -1.45]], roof: [[0.2, 5.6, 14.5], [0.4, 4.4, -4]],
+  wake: [[-0.2, 3.4, 17.6], [-0.1, 1.75, -0.6]], sam: [[-3.2, 1.95, 6.7], [-4.85, 1.5, 1.65]], pair: [[-2.9, 2.0, 7.3], [-4.6, 1.42, 1.9]], cot: [[-3.9, 1.75, 6.3], [-5.0, 0.62, 2.9]], back: [[-1.3, 4.0, 15.4], [-1.5, 1.35, 0]], home: [[-1.6, 3.4, 13.4], [-1.9, 1.35, 0]],
+};
 export class View {
   constructor(parent) {
     const R = this.R = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -35,7 +42,7 @@ export class View {
     this.cam = new THREE.PerspectiveCamera(FOV, 1.78, 0.5, 90); this.camK = 0; this.shake = 0; this.T = 0; this.tmp = new V3(); this.ray = new THREE.Raycaster(); this.punch = new Spring(150, 11); this.pan = new Spring(14, 7.5); this.menu = true; this.menuK = 1; this.mouse = { x: 0, y: 0, sx: 0, sy: 0 };
     addEventListener('pointermove', e => { this.mouse.x = e.clientX / innerWidth * 2 - 1; this.mouse.y = e.clientY / innerHeight * 2 - 1; }, { passive: true });
     if (matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) < 4) DETAIL.k = 1.45;   // phones get slightly coarser figures
-    this.S.environment = reflections(R); this.S.environmentIntensity = 0.5; this.lights(); this.house(); outside(this.S); this.props(); this.cast(); this.physics();
+    this.S.environment = reflections(R); this.S.environmentIntensity = 0.5; this.lights(); this.house(); this.out = outside(this.S); this.props(); this.cast(); this.physics();
     this.fx = new Particles(1500); this.S.add(this.fx.obj); this.snow = new Snowfall(this.S, DETAIL.k > 1.2 ? 900 : 1500); this.beam = new Moonbeam(this.S, { x: WX, z: BACK, w: WW, y0: WY0, y1: WY1 }, 130); this.gustT = 0; this.gust = 0; this.resize();
     if (this.post.ok) R.setRenderTarget(this.post.scene); R.compile(this.S, this.cam); R.setRenderTarget(null);        // everything that only shows up later is ready before the night begins
   }
@@ -51,9 +58,11 @@ export class View {
     roof(S, rx, ra); this.roofAt = d => rx(0.42, d); this.sash = sashes(S); this.sashH = [new Hinge(1.95, { e: 0.32 }), new Hinge(1.95, { e: 0.32 })]; this.sashA = 0; this.door = door(S); this.doorH = new Hinge(1.8, { e: 0.34 }); this.doorT = 0;
   }
   props() {
-    const S = this.S; furniture(S); this.quilt = quilt(false); this.quiltL = quilt(true); S.add(this.quilt, this.quiltL); rug(S); this.hang = [...mantel(S).map(o => ({ o, s: new Spring(46, 1.5), rest: o.lean })), ...pictures(S).map(o => ({ o, s: new Spring(30, 1.1), rest: 0 }))];
+    const S = this.S; this.carrots = furniture(S).carrots; this.quilt = quilt(false); this.quiltL = quilt(true); S.add(this.quilt, this.quiltL); rug(S); this.hang = [...mantel(S).map(o => ({ o, s: new Spring(46, 1.5), rest: o.lean })), ...pictures(S).map(o => ({ o, s: new Spring(30, 1.1), rest: 0 }))];
     const T = tree(S); this.tree = T.tree; this.star = T.star; this.treeW = T.sway; this.treeG = this.treeV = 0; this.lean = [new Spring(34, 2.6), new Spring(34, 2.6)];      // small and innocent, for now
-    const tx = new THREE.CanvasTexture(calendarPage()); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; const cal = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.91), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.9, side: THREE.DoubleSide })); cal.position.copy(CAL); this.page = cal.clone(); this.page.geometry = new THREE.PlaneGeometry(0.78, 0.91, 8, 14).translate(0, -0.455, 0); this.pageY = this.page.geometry.attributes.position.array.slice(); this.page.position.set(CAL.x, CAL.y + 0.455, CAL.z + 0.012); this.tearT = -1; S.add(cal, this.page, mesh(calendarFrame()));
+    const day = d => { const t = new THREE.CanvasTexture(calendarPage(d)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }, tx = day(24); this.days = { 24: tx, 25: day(25) }; const cal = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.91), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.9, side: THREE.DoubleSide })); cal.position.copy(CAL); this.page = cal.clone(); this.page.geometry = new THREE.PlaneGeometry(0.78, 0.91, 8, 14).translate(0, -0.455, 0); this.pageY = this.page.geometry.attributes.position.array.slice(); this.page.position.set(CAL.x, CAL.y + 0.455, CAL.z + 0.012); this.tearT = -1; S.add(cal, this.page, mesh(calendarFrame())); this.under = cal.material; this.page.material = cal.material.clone(); this.page.material.side = THREE.FrontSide; this.page.add(new THREE.Mesh(this.page.geometry, new THREE.MeshStandardMaterial({ color: '#f8eeda', roughness: 0.95, side: THREE.BackSide })));
+    // what only the story needs: the backs of two pages, a drawing, a board of pencil marks, a second bed, the present from 1999, a music box
+    this.notes = NIGHTS.filter(n => n.note).map((n, i) => note(n.note, i)); this.paper = drawing(); this.paperT = -1; this.hers = marks(S); this.cot = cot(); this.green = gift(); this.green.wrap(6); this.green.root.visible = false; this.greenT = -1; const lb = tag(TAGS.green); lb.position.set(0.12, 0.3, 0.36); lb.rotation.set(-0.12, 0, -0.1); this.green.body.add(lb); this.musicBox = musicBox(); this.musicBox.visible = false; S.add(...this.notes, this.paper, this.cot, this.green.root, this.musicBox);
     // fire
     this.cur = [curtain(S, WX - 1.62, 1), curtain(S, WX + 1.62, -1)]; this.billow = [new Spring(26, 3.4), new Spring(23, 3.0)]; this.flame = new Flames(this.S, FX, -2.9); this.roar = new Spring(40, 6); this.pop = 1;
     this.gFire = glow('#ff7a2c', 4.8, FX, 0.8, -2.2, 0.3); this.gLamp = glow('#ffc070', 2.7, -6.0, 1.25, 0.05, 0.42); this.gStar = glow('#ffd873', 1.5, 4.8, 2.5, -2.2, 0.5); this.gNose = glow('#ff2a18', 0.9, 0, -9, 0, 0); this.S.add(this.gFire, this.gLamp, this.gStar, this.gNose);
@@ -75,7 +84,7 @@ export class View {
     this.pile = []; for (let i = 0; i < 30; i++) { const g = gift(); g.root.visible = false; g.b = null; this.S.add(g.root); this.pile.push(g); } this.pileN = 0;
     this.dr = []; const dx = [-2.2, 3.2, -5, 5.4, -0.6]; for (let i = 0; i < 5; i++) { const d = reindeer(i); d.sq = new Spring(300, 14); d.nod = new Drag(80, 6, 0.03); d.root.scale.setScalar(1.15); d.root.visible = false; d.hx = dx[i]; d.hy = 0.4 + (i % 2) * 0.5; d.mode = 'off'; d.t = 0; d.ph = i * 1.3; d.beat = 0; d.root.rotation.order = 'YXZ'; this.S.add(d.root); this.dr.push(d); }
     this.carrotM = carrot(); this.carrotM.visible = false; this.S.add(this.carrotM); this.carrotF = carrot(); this.carrotF.visible = false; this.S.add(this.carrotF); this.carB = null;
-    this.faller = santa(1); this.faller.root.visible = false; this.S.add(this.faller.root); this.fall = null;
+    this.faller = santa(1); this.faller.root.visible = false; this.S.add(this.faller.root); this.fall = null; this.A = {}; this.risen = false; this.morn = 0; this.mornTo = 0;
   }
   physics() {   // everything loose: thrown presents outside, glass balls, twigs, coal, snow and cookies inside
     const rug = (x, z) => ((x - FX) / 2.56) ** 2 + ((z - 0.75) / 1.77) ** 2 < 1; this.floorY = (x, z) => rug(x, z) ? 0.045 : 0.006; const ground = (x, z) => abs(x) < 6.72 && z > -3.4 && z < 3.5 ? (rug(x, z) ? 0.04 : 0) : groundOut(x, z);
@@ -105,8 +114,8 @@ export class View {
     this.ray.setFromCamera(new THREE.Vector2(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2), this.cam); const h = this.ray.intersectObjects(this.hits)[0]; if (h) return { id: h.object.userData.id };
     const o = this.ray.ray.origin, d = this.ray.ray.direction, k = -o.y / d.y; return { x: o.x + d.x * k, z: o.z + d.z * k };
   }
-  reset() {
-    this.world.clear(); this.fx.clear(); for (const g of this.gf) { g.id = 0; g.root.visible = false; } for (const g of this.pile) { g.root.visible = false; g.b = null; } this.pileN = 0; for (const d of this.dr) { d.mode = 'off'; d.root.visible = false; } this.treeG = this.treeV = 0; this.carB = null; for (const s of this.san) { s.id = 0; s.root.visible = false; }
+  reset(o = {}) {   // o.chapter: which night; o.cot: is there a second bed; o.morning: it is the 25th
+    this.restage(o); this.world.clear(); this.fx.clear(); for (const g of this.gf) { g.id = 0; g.root.visible = false; } for (const g of this.pile) { g.root.visible = false; g.b = null; } this.pileN = 0; for (const d of this.dr) { d.mode = 'off'; d.root.visible = false; } this.treeG = this.treeV = 0; this.carB = null; for (const s of this.san) { s.id = 0; s.root.visible = false; }
     for (const c of this.car) { c.up.set(-1.7); c.wait = 0; c.near = 0; } this.fall = null; this.faller.root.visible = false; this.tearT = -1; this.camK = 0; this.focus = null; this.rise = 0; this.bulge.value.z = 0; this.doorT = 0; this.kick = null; this.acts = null; this.logM.visible = false; this.shake = 0; this.bubT = 0; for (const d of this.tower) d.clear(); this.me.hat.clear(); this.me.nod.clear();
   }
   // ---- how the house takes a knock ----
@@ -117,7 +126,7 @@ export class View {
   }
   act(id, o = {}) { const A = ACTS[id]; this.acts = { id, t: 0, d: A[0], arm: A[1], lean: A[2], ...o }; this.me.sq.kick(-1.6); }
   onEvent(e, sim) {
-    const fx = this.fx, me = this.me;
+    const fx = this.fx, me = this.me; if (this.tell(e, sim)) return;
     if (e.type === 'knock') { this.rattle(0.07); fx.burst(8, WX, 2.6, BACK + 0.25, 1.1, 0.7, '#f2f7ff', 0.2, PUFF, { r: 1, ry: 0.6, rz: 0.05, alpha: 0.6, g: -1 }); }
     if (e.type === 'close') {
       this.act('close'); for (const h of this.sashH) h.v = -max(9, h.a * 13); this.slam = 1; for (const c of this.car) { c.sq.kick(-4.5); c.hat.kick(rr(-2, 2), -3); }
@@ -165,10 +174,10 @@ export class View {
   sway(r, dt, x, z, yaw, k = 1) { r.hat.step(dt, x, z, 0.55); const c = cos(yaw), s = sin(yaw), h = r.hat; r.J.x = (h.x * c - h.z * s) * k; r.J.y = (h.x * s + h.z * c) * k; }
   update(sim, dt, playing, audio) {
     const T = this.T += dt, fx = this.fx, p = sim.player; CLOCK.value = fx.u.t.value = T; const px = this.R.domElement.height / (2 * Math.tan(FOV / 2 * PI / 180));
-    const lost = sim.phase === 'lost', rush = sim.rush ? 1 : 0, beat = T * (sim.k > 0.8 ? 9 : 6), mouth = audio.mouth;
+    const lost = sim.phase === 'lost' || (sim.phase === 'awake' && !this.risen), rush = sim.rush ? 1 : 0, beat = T * (sim.k > 0.8 ? 9 : 6), mouth = audio.mouth;
     // wind: slow random gusts, stronger as the night goes on. Phases are added up, so a change of speed never makes anything jump
     const storm = 0.35 + 0.45 * sim.k + 0.4 * rush; this.gust = max(0, 0.55 + 0.55 * wob2(T * 0.33, 5)) * storm; const G = this.gust; this.gustT += dt * (0.7 + 1.5 * G); WIND.value.x = this.gustT; WIND.value.y = 0.5 + 1.3 * G; this.snow.update(T, dt, 0.5 + 2.6 * G, 0.25 + 0.5 * wob(T * 0.21, 2), 0.95 + 0.7 * G, px); fx.u.wind.value.set(0.4 + 1.6 * G, 0.2);
-    this.updWindow(sim, dt, T, G, beat, mouth, lost); this.updFire(sim, dt, T, G); this.updHouse(sim, dt, T, G); this.updSantas(sim, dt, T, lost); this.updDeer(sim, dt, T, lost); this.updMe(sim, dt, T, lost); this.updGifts(sim, dt, T, lost);
+    this.updWindow(sim, dt, T, G, beat, mouth, lost); this.updFire(sim, dt, T, G); this.updHouse(sim, dt, T, G); this.updSantas(sim, dt, T, lost); this.updDeer(sim, dt, T, lost); this.updMe(sim, dt, T, lost); this.updGifts(sim, dt, T, lost); this.updStory(sim, dt, T);
     // loose things, and who kicks them
     const A = this.actors || (this.actors = []); A.length = 0; if (!p.inBed && !lost) A.push({ x: p.x, y: 0, z: p.z, r: 0.34, h: 1.4, vx: p.vx, vz: p.vz }); for (const s of sim.santas) if ((s.st === 'in' || s.st === 'leave') && s.t >= 0) { const l = hypot(s.tx - s.x, s.tz - s.z) || 1, v = s.st === 'leave' ? 3.4 : s.wait > 0 ? 0 : 1.35; A.push({ x: s.x, y: s.x > 6.7 ? -0.6 : 0, z: s.z, r: 0.42, h: 1.4, vx: (s.tx - s.x) / l * v, vz: (s.tz - s.z) / l * v }); } for (const d of this.dr) if (d.mode === 'eat') A.push({ x: d.root.position.x, y: -0.7, z: d.root.position.z, r: 0.42, h: 1.6, vx: 0, vz: 0 });
     this.world.step(dt, A); this.loose.draw();
@@ -176,8 +185,8 @@ export class View {
     { const b = this.carB; this.carrotF.visible = !!b && b.t < b.life - 0.1; if (this.carrotF.visible) { this.carrotF.position.set(b.x, b.y, b.z); this.carrotF.quaternion.set(b.q[0], b.q[1], b.q[2], b.q[3]); } }
     // shade under everyone's feet, on the boards or on the rug
     const C = this.pools, fy = this.floorY, m = this.me; C.begin(); if (!p.inBed) C.add(m.pos.x, fy(m.pos.x, m.pos.z), m.pos.z, 1.15 / (1 + m.pos.y), 1.0 / (1 + m.pos.y));
-    for (const r of this.san) if (r.root.visible && r.root.position.y < 1 && r.root.position.x < 6.4) C.add(r.root.position.x, fy(r.root.position.x, r.root.position.z), r.root.position.z, 1.45 - r.root.position.y * 0.7, 1.3 - r.root.position.y * 0.6); for (const q of this.gf) if (q.root.visible && q.root.position.y < 0.6) { const P = q.root.position; C.add(P.x, fy(P.x, P.z), P.z, 1.25 - P.y, 1.25 - P.y); } for (const b of this.world.L) if (b.kind === 'ball' && !b.out && b.t > 0 && b.y < 0.6 && b.z < 3.3) C.add(b.x, fy(b.x, b.z), b.z, 0.36 - b.y * 0.3); C.end();
-    const wink = (r, i) => { const b = !lost && (T + i * 1.37) % (3.1 + i % 3) < 0.13; r.eyesShut.visible = b; r.eyesOpen.visible = !b; }; this.car.forEach(wink); this.san.forEach(wink);
+    for (const r of this.san) if (r.root.visible && r.root.position.y < 1 && r.root.position.x < 6.4) C.add(r.root.position.x, fy(r.root.position.x, r.root.position.z), r.root.position.z, 1.45 - r.root.position.y * 0.7, 1.3 - r.root.position.y * 0.6); for (const a of Object.values(this.A)) if (a.on && !a.pose && a.r.root.position.x < 6.4) C.add(a.x, fy(a.x, a.z), a.z, 1.2, 1.05); for (const q of [...this.gf, this.green]) if (q.root.visible && q.root.position.y < 0.6) { const P = q.root.position; C.add(P.x, fy(P.x, P.z), P.z, 1.25 - P.y, 1.25 - P.y); } for (const b of this.world.L) if (b.kind === 'ball' && !b.out && b.t > 0 && b.y < 0.6 && b.z < 3.3) C.add(b.x, fy(b.x, b.z), b.z, 0.36 - b.y * 0.3); C.end();
+    const wink = (r, i) => { const b = !lost && (T + i * 1.37) % (3.1 + i % 3) < 0.13; r.eyesShut.visible = b; r.eyesOpen.visible = !b; }; this.car.forEach(wink); this.san.forEach(wink); Object.values(this.A).forEach((a, i) => a.on && !a.shut ? wink(a.r, i + 2) : 0);
     if (playing && Math.random() < dt * 0.6) this.zzz = true;
     this.updLight(sim, dt, T); this.updCamera(sim, dt, T, playing, lost);
   }
@@ -219,10 +228,11 @@ export class View {
   updHouse(sim, dt, T, G) {
     this.bulbs.update(T, sim.rush, dt, G); this.hang.forEach((h, i) => { h.o.rotation.z = h.rest + h.s.step(dt, i < 4 ? 0.035 * this.fs * wob(T * 0.9, i) : 0, 0.5); });
     // the page of the calendar: peels from the top, then sails down the way paper does
-    { const k = this.tearT >= 0 ? this.tearT += dt : 0, P = this.page, A = P.geometry.attributes.position; if (k || this.torn) { this.torn = k > 0; const peel = smooth(0, 0.4, k), f = max(0, k - 0.36), curl = peel * (1.5 - min(0.9, f)); for (let i = 0; i < A.count; i++) { const y0 = this.pageY[i * 3 + 1], d = (0.455 * 2 + y0) / 0.91, a = curl * d; A.setY(i, y0 * (1 - 0.12 * a * d)); A.setZ(i, sin(a * 1.2) * 0.42 * d + 0.03 * f * sin(this.pageY[i * 3] * 7 + T * 9)); } A.needsUpdate = true; P.geometry.computeVertexNormals(); P.visible = k < 4; P.rotation.set(-0.5 * peel + (f ? 0.55 * sin(f * 4.1) : 0), 0, f ? 0.65 * sin(f * 3.1) : 0); P.position.set(CAL.x + 0.42 * sin(f * 3.1) * min(1, f * 1.5), CAL.y + 0.455 + 0.1 * peel - f * 0.42 - 0.10 * (1 - cos(f * 6.2)) - f * f * 0.12, CAL.z + 0.014 + peel * 0.12 + f * 0.22); } else { P.visible = true; P.rotation.set(0, 0, 0); P.position.set(CAL.x, CAL.y + 0.455, CAL.z + 0.012); } }
+    { const k = this.tearT >= 0 ? this.tearT += dt : 0, P = this.page, A = P.geometry.attributes.position; if (k || this.torn) { this.torn = k > 0; const peel = smooth(0, 0.4, k), f = max(0, k - 0.36), curl = peel * (1.5 - min(0.9, f)); for (let i = 0; i < A.count; i++) { const y0 = this.pageY[i * 3 + 1], d = (0.455 * 2 + y0) / 0.91, a = curl * d; A.setY(i, y0 * (1 - 0.12 * a * d)); A.setZ(i, sin(a * 1.2) * 0.42 * d + 0.03 * f * sin(this.pageY[i * 3] * 7 + T * 9)); } A.needsUpdate = true; P.geometry.computeVertexNormals(); P.visible = k < 3; { const N = this.notes[this.chapter - 1]; if (N) N.visible = k >= 3; } const u = smooth(1.5, 2.6, f), q = max(0, f - 1.4); P.rotation.set(lerp(-0.5 * peel + (f ? 0.55 * sin(f * 4.1) : 0), 1.5, u), 0, f ? 0.65 * sin(f * 3.1) * (1 - u) : 0); P.position.set(CAL.x + 0.42 * sin(f * 3.1) * min(1, f * 1.5) * (1 - u), max(0.04, CAL.y + 0.455 + 0.1 * peel - f * 0.42 - 0.10 * (1 - cos(f * 6.2)) - f * f * 0.12 - 0.8 * q * q), CAL.z + 0.014 + peel * 0.12 + f * 0.22 + 1.25 * q);      // it lands face down, a step into the room
+      } else { P.visible = true; P.rotation.set(0, 0, 0); P.position.set(CAL.x, CAL.y + 0.455, CAL.z + 0.012); } }
     // door
-    this.doorT = max(0, this.doorT - dt); const o = this.doorT > 0, H = this.doorH; H.k = o ? 90 : 26; H.c = o ? 8 : 2.6; this.door.rotation.y = H.step(dt, o ? 1.72 : -0.5, o ? 14 * G * wob(T * 2, 6) : 0); if (H.hit > 1.6) { this.rattle(min(0.16, 0.03 * H.hit)); this.fx.burst(7, 6.4, 1.6, DOOR.z, 1, 0.8, '#f2f7ff', 0.3, PUFF, { r: 0.1, rz: 0.7, ry: 1.1, alpha: 0.6, g: -1 }); }
-    if (H.a > 0.6 && Math.random() < dt * 22 * this.fx.k) this.fx.add(6.5, rr(0.4, 2.5), DOOR.z + rr(-0.6, 0.6), rr(-2.8, -1.2), rr(-0.4, 0.3), rr(-0.6, 0.8), rr(1.6, 2.6), '#ffffff', rr(0.07, 0.13), FLAKE, { g: -1.4, drag: 1.0, sway: 0.9, floor: 0.03, spin: rr(-3, 3) });
+    this.doorT = max(0, this.doorT - dt); const o = this.doorT > 0 || this.ajar, H = this.doorH; H.k = o ? 90 : 26; H.c = o ? 8 : 2.6; this.door.rotation.y = H.step(dt, this.ajar || (o ? 1.72 : -0.5), o ? 14 * G * wob(T * 2, 6) : 0); if (H.hit > 1.6) { this.rattle(min(0.16, 0.03 * H.hit)); this.fx.burst(7, 6.4, 1.6, DOOR.z, 1, 0.8, '#f2f7ff', 0.3, PUFF, { r: 0.1, rz: 0.7, ry: 1.1, alpha: 0.6, g: -1 }); }
+    if (H.a > 0.6 && Math.random() < dt * (this.ajar ? 7 : 22) * this.fx.k) this.fx.add(6.5, rr(0.4, 2.5), DOOR.z + rr(-0.6, 0.6), rr(-2.8, -1.2), rr(-0.4, 0.3), rr(-0.6, 0.8), rr(1.6, 2.6), '#ffffff', rr(0.07, 0.13), FLAKE, { g: -1.4, drag: 1.0, sway: 0.9, floor: 0.03, spin: rr(-3, 3) });
     // the tree: grows with a springy wobble, straight up through where the ceiling used to be, and bends like something with a trunk
     this.treeV += ((sim.tree.g - this.treeG) * 90 - this.treeV * 11) * dt; this.treeG += this.treeV * dt; const tg = max(0, this.treeG), wild = sim.tree.g > 0.55 ? 1 : 0, t = this.tree, W = this.treeW; t.scale.set(1 + tg * 0.62, 1 + tg * 1.45, 1 + tg * 0.62); t.position.z = -2.45 + tg * 0.45; t.rotation.z = sin(T * 2.3) * 0.012 * (1 + tg) + wild * wob(T * 6, 9) * 0.012;
     W.x = this.lean[0].step(dt, (0.03 + 0.05 * tg + 0.03 * wild) * wob(T * 0.8, 11), 0.5); W.y = this.lean[1].step(dt, 0.03 * wob(T * 0.7, 12) + 0.03 * tg, 0.5); W.z = T; W.w = 0.6 + 2.2 * wild + min(3, abs(this.treeV) * 1.5) + min(3, hypot(this.lean[0].v, this.lean[1].v) * 1.5);
@@ -268,7 +278,7 @@ export class View {
       } else {
         if (q.was === 'pop') { q.sq.kick(-6); fx.burst(6, g.x, 0.1, g.z, 1.4, 0.6, '#d9c3a6', 0.3, PUFF, { up: 0, alpha: 0.4, drag: 3 }); this.bump(0.05); }
         const left = g.life - g.t, urge = lost ? 0 : cl(1 - left / 2.6, 0, 1); q.ph += dt * (3.2 + urge * 8); const h = abs(sin(q.ph)), c = max(0, 1 - h * 2.6); R.position.set(g.x + (urge > 0.6 ? 0.012 * sin(T * 47) * urge : 0), lost ? 0 : h * (0.10 + 0.16 * urge), g.z); sq += lost ? 0 : 0.07 * h - c * (0.07 + 0.10 * urge); R.rotation.y = lost ? Math.atan2(p.x - g.x, p.z - g.z) : sin(T * 0.7 + q.yaw * 5) * 0.5;
-        const puff = urge * 0.26 * (0.75 + 0.25 * sin(T * 11)); B.rotation.z = (floor(q.ph / PI) % 2 ? 1 : -1) * h * (0.07 + 0.09 * urge); R.scale.set(1 + puff, 1, 1 + puff * 0.6); lid = left < 0.32 && !lost ? 1.25 : urge > 0 ? 0.06 + (0.10 + 0.22 * urge) * max(0, sin(q.ph * 2 + 1)) : 0.02 * max(0, sin(T * 1.1 + q.yaw * 9) - 0.7); if (urge > 0.35 && Math.random() < dt * 9 * urge) fx.add(g.x + rr(-0.3, 0.3), 0.55, g.z + 0.1, rr(-0.3, 0.3), rr(0.6, 1.3), rr(-0.1, 0.4), 0.8, GOLDS[floor(rr(0, 3))], rr(0.14, 0.24), STAR, { hot: 2.2 });
+        const puff = urge * 0.26 * (0.75 + 0.25 * sin(T * 11)); B.rotation.z = (floor(q.ph / PI) % 2 ? 1 : -1) * h * (0.07 + 0.09 * urge); R.scale.set(1 + puff, 1, 1 + puff * 0.6); lid = g.open ? 1.5 : left < 0.32 && !lost ? 1.25 : urge > 0 ? 0.06 + (0.10 + 0.22 * urge) * max(0, sin(q.ph * 2 + 1)) : 0.02 * max(0, sin(T * 1.1 + q.yaw * 9) - 0.7); if (urge > 0.35 && Math.random() < dt * 9 * urge) fx.add(g.x + rr(-0.3, 0.3), 0.55, g.z + 0.1, rr(-0.3, 0.3), rr(0.6, 1.3), rr(-0.1, 0.4), 0.8, GOLDS[floor(rr(0, 3))], rr(0.14, 0.24), STAR, { hot: 2.2 });
       }
       q.was = g.st; q.lid.step(dt, lid); if (q.lid.x < 0) { q.lid.x = 0; q.lid.v *= -0.3; } const a = q.lid.x; q.L.set(a * 0.05, a, min(1.4, a * 1.6), 0); R.scale.x *= 1 - sq * 0.55; R.scale.z *= 1 - sq * 0.55; R.scale.y *= 1 + sq;
     }
@@ -300,7 +310,7 @@ export class View {
   magic(p, dt) { const fx = this.fx; let n = dt * 40 * fx.k; while (n > 0) { if (Math.random() < n) fx.add(p.x + rr(-0.4, 0.4), p.y + rr(0.1, 0.8), p.z + rr(-0.4, 0.4), rr(-0.4, 0.4), rr(-0.5, 0.2), rr(-0.4, 0.4), rr(0.6, 1.4), ['#ffe08a', '#fff4cf', '#9fe3ff'][floor(rr(0, 3))], rr(0.14, 0.32), STAR, { hot: 2.4, g: -0.8 }); n--; } }
   updMe(sim, dt, T, lost) {
     const p = sim.player, m = this.me, v = hypot(p.vx, p.vz) / 4.7, sq = cl(m.sq.step(dt, 0, 0.5) * 0.5, -0.3, 0.4), sh = this.shears; sh.root.visible = false;
-    if (p.inBed) { this.rise = 0; m.root.quaternion.copy(BEDQ); m.root.scale.setScalar(1); m.root.position.set(-4.4, 1.02, 1.65); m.pos.copy(m.root.position); this.meFace = 0; m.body.rotation.set(0, 0, 0); m.body.position.y = 0.32; m.body.scale.setScalar(1 + 0.012 * sin(T * 2.2)); m.armL.rotation.set(0, 0, -0.1); m.armR.rotation.set(0, 0, 0.1); m.legL.rotation.x = m.legR.rotation.x = 0; m.head.rotation.set(0.1 + 0.03 * sin(T * 2.2), -0.95, 0); }
+    m.root.visible = !this.risen; if (p.inBed) { this.rise = 0; m.root.quaternion.copy(BEDQ); m.root.scale.setScalar(1); m.root.position.set(-4.4, 1.02, 1.65); m.pos.copy(m.root.position); this.meFace = 0; m.body.rotation.set(0, 0, 0); m.body.position.y = 0.32; m.body.scale.setScalar(1 + 0.012 * sin(T * 2.2)); m.armL.rotation.set(0, 0, -0.1); m.armR.rotation.set(0, 0, 0.1); m.legL.rotation.x = m.legR.rotation.x = 0; m.head.rotation.set(0.1 + 0.03 * sin(T * 2.2), -0.95, 0); }
     else {
       this.rise = min(1, this.rise + dt / 0.34); const e = smooth(0, 1, this.rise), da = angle(p.face, this.meFace); this.meFace += da * min(1, dt * 12); const air = sin(e * PI);
       m.pos.set(lerp(-4.5, p.x, e), air * 0.8, lerp(1.65, p.z, e)); m.root.position.copy(m.pos); m.root.rotation.set(0, this.meFace, 0); if (this.rise >= 1 && this.up !== 1) { m.sq.kick(-4); this.fx.thud(m.pos.x, 0.03, m.pos.z, 0.5); } this.up = this.rise;
@@ -320,28 +330,109 @@ export class View {
   }
   updLight(sim, dt, T) {   // the night wears on: towards six the blue lets go
     const d = smooth(0.8, 1, sim.k) * (sim.phase === 'play' || sim.phase === 'won' ? 1 : 0.6); this.S.fog.color.copy(this.night).lerp(this.dawn, d * 0.75); this.S.backgroundIntensity = 1 + 0.7 * d; this.hemi.color.set('#b4c5f7').lerp(this.tc || (this.tc = new THREE.Color('#ffd0c4')), d * 0.5); this.moon.intensity = 0.75 * (1 - 0.5 * d);
-    let crowd = 0; for (const c of this.car) if (c.root.visible) crowd += cl((c.up.x + 1) / 1.6, 0, 1); const B = this.beam.u; B.t.value = T; B.k.value += ((1 - 0.6 * d) * (0.9 + 0.16 * wob(T * 0.13, 3)) * (1 - 0.115 * crowd) - B.k.value) * min(1, dt * 5); B.open.value = cl(this.sashA / 1.4, 0, 1); B.fire.value.x = this.fs; B.px.value = this.R.domElement.height / (2 * Math.tan(FOV / 2 * PI / 180)); this.lamp.intensity = 6 + 0.3 * wob(T * 1.1, 2);
+    let crowd = 0; for (const c of this.car) if (c.root.visible) crowd += cl((c.up.x + 1) / 1.6, 0, 1); const B = this.beam.u; B.t.value = T; B.k.value += ((1 - 0.6 * d) * (0.9 + 0.16 * wob(T * 0.13, 3)) * (1 - 0.115 * crowd) - B.k.value) * min(1, dt * 5); B.open.value = cl(this.sashA / 1.4, 0, 1); B.fire.value.x = this.fs; B.px.value = this.R.domElement.height / (2 * Math.tan(FOV / 2 * PI / 180)); this.lamp.intensity = 6 + 0.3 * wob(T * 1.1, 2); if (this.mornTo) this.daylight(dt);
   }
   updCamera(sim, dt, T, playing, lost) {
-    this.shake = max(0, this.shake - dt * 0.95); const H = this.home, c = this.cam, foc = this.focus, M = this.mouse, Q = this.calm; this.camK = cl(this.camK + (foc ? dt / foc.d : -dt / 0.8), 0, 1); const k = smooth(0, 1, this.camK); this.menuK += ((this.menu ? 1 : 0) - this.menuK) * min(1, dt * 3.2); const m = this.menuK;
+    this.shake = max(0, this.shake - dt * 0.95); const H = this.home, c = this.cam, foc = this.focus, M = this.mouse, Q = this.calm; this.camK = cl(this.camK + (foc && !foc.out ? dt / foc.d : -dt / (foc?.out || 0.8)), 0, 1); if (foc?.out && !this.camK) this.focus = null; const k = smooth(0, 1, this.camK); this.menuK += ((this.menu ? 1 : 0) - this.menuK) * min(1, dt * 3.2); const m = this.menuK;
     const pan = this.pan.step(dt, playing ? cl(this.me.pos.x * 0.055, -0.34, 0.34) : 0); M.sx += (M.x - M.sx) * min(1, dt * 3); M.sy += (M.y - M.sy) * min(1, dt * 3);
     c.position.copy(H.p); const at = this.at || (this.at = new V3()); at.copy(H.t); c.position.x += pan; at.x += pan * 0.8;
     if (m > 0.001) { const w = min(1, c.aspect / 1.4) * m; c.position.x += w * (-2.6 + 1.0 * sin(T * 0.13) * Q + M.sx * 0.9 * Q); c.position.y += w * (-2.5 + 0.35 * sin(T * 0.17) * Q - M.sy * 0.5 * Q); c.position.z -= w * 1.6; at.x -= w * 2.45; at.y += w * 0.25; }        // the title: closer, lower, drifting a little with the mouse
-    if (foc && k > 0) { c.position.lerp(foc.p, k); at.lerp(foc.t, k); }
+    if (foc && k > 0) { let P = foc.p, A = foc.t; if (foc.drift) { P = this.fp.copy(P).addScaledVector(foc.drift, foc.age = min(9, (foc.age || 0) + dt)); } if (foc.was) { foc.k = min(1, (foc.k || 0) + dt / foc.sec); const q = smooth(0, 1, foc.k); P = this.fp.lerpVectors(foc.was[0], P, q); A = this.ft.lerpVectors(foc.was[1], A, q); } c.position.lerp(P, k); at.lerp(A, k); }
     c.position.x += sin(T * 0.25) * 0.10 * (1 - k) * Q; const a = this.shake * this.shake * 1.25 * Q, dip = this.punch.step(dt, 0, 0.5) * Q * 0.55; c.position.x += wob(T * 17, 21) * a; c.position.y += wob(T * 19, 22) * a + dip; at.y += dip * 0.6; at.x += wob(T * 15, 23) * a * 0.4; c.up.set(wob(T * 13, 24) * a * 0.05, 1, 0); c.lookAt(at); c.updateMatrixWorld();   // bubbles are placed with this very view, so they never lag behind a shake
-    const P = this.post; if (P.ok) { const u = P.u, d = c.position.distanceTo(at), n = cl((sim.noise - 50) / 50, 0, 1), h = this.project(FX, 1.15, -2.3); u.time.value = T; u.focus.value.set(d * 0.4, d * 0.7, d * (1.32 - 0.12 * k), d * (2.15 + 1.2 * k)); u.heat.value.set(h.x / innerWidth, 1 - h.y / innerHeight, 1.05 / d * 1.9, cl(this.fs * 1.1, 0, 1) * Q); u.wake.value += ((playing || lost ? n * (0.75 + 0.25 * sin(T * 4)) : 0) - u.wake.value) * min(1, dt * 4); u.sleep.value += ((playing ? 0.16 * (1 - n) : this.menu ? 0.5 : 0.15) - u.sleep.value) * min(1, dt * 2); }
+    const P = this.post; if (P.ok) { const u = P.u, d = c.position.distanceTo(at), n = sim.stage === 'wake' ? 0 : cl((sim.noise - 50) / 50, 0, 1), h = this.project(FX, 1.15, -2.3); u.time.value = T; u.focus.value.set(d * 0.4, d * 0.7, d * (1.32 - 0.12 * k), d * (2.15 + 1.2 * k)); u.heat.value.set(h.x / innerWidth, 1 - h.y / innerHeight, 1.05 / d * 1.9, cl(this.fs * 1.1, 0, 1) * Q); u.wake.value += ((playing || lost ? n * (0.75 + 0.25 * sin(T * 4)) : 0) - u.wake.value) * min(1, dt * 4); u.sleep.value += ((playing ? 0.16 * (1 - n) : this.menu ? 0.5 : 0.15) - u.sleep.value) * min(1, dt * 2); }
   }
   // where a marker floats: always on the thing that is making the noise
   anchor(id, sim) {
     const T = this.tmp2 || (this.tmp2 = new V3());
-    if (id === 'window') return T.set(SPOTS.window.ox, 3.55, -3.2); if (id === 'fire') return T.set(FX, 1.95, -2.3); if (id === 'door') return T.set(6.4, 2.95, 0.9); if (id === 'basket') return T.set(5.95, 0.85, 2.9);
-    if (id === 'tree') return T.set(4.8, 1.5 + 1.3 * max(0, this.treeG), -1.7); if (id === 'gift') { const g = sim.nearGift(); return g ? T.set(g.x, 0.95, g.z) : T.set(4.2, 1.2, -1.4); }
+    const W = sim.stage === 'wake'; if (id === 'window') return T.set(SPOTS.window.ox, 3.55, -3.2); if (id === 'fire') return T.set(FX, W ? 1.1 : 1.95, -2.3); if (id === 'door') return T.set(6.4, 2.95, 0.9); if (id === 'basket') return T.set(5.95, 0.85, 2.9);
+    if (id === 'tree') return T.set(4.8, (W ? 2.3 : 1.5) + 1.3 * max(0, this.treeG), -1.7); if (id === 'gift') { const g = sim.nearGift(); return g ? T.set(g.x, 0.95, g.z) : T.set(4.2, 1.2, -1.4); }
     return T.set(FX, 6.1, -4.0);
   }
   lookAtMe() { const p = this.me.pos; this.focus = { d: 0.55, p: new V3(cl(p.x * 0.9 + 0.9, -4.6, 5), p.y + 2.0, p.z + 5.2), t: new V3(p.x + 1.05, p.y + 1.0, p.z) }; }
   tear() { this.tearT = 0; }
-  intro() { this.focus = { d: 1, p: new V3(-3.6, 2.55, 6.6), t: new V3(-4.75, 1.05, 1.5) }; this.camK = 1; this.menuK = 0; }
-  lookAtCalendar(now) { this.focus = { d: now ? 0.001 : 1.2, p: new V3(CAL.x + 0.05, CAL.y + 0.08, CAL.z + 3.1), t: new V3(CAL.x, CAL.y - 0.42, CAL.z) }; if (now) this.camK = 1; }
+  intro() { this.shot('bed'); this.menuK = 0; }
+  // a named view. sec: glide there (0 cuts), drift: how it goes on moving, per second
+  shot(name, sec = 0, drift) {
+    const [p, t] = SHOTS[name], was = sec && this.focus && this.camK > 0.95 ? [this.cam.position.clone(), this.at.clone()] : null; this.fp ||= new V3(); this.ft ||= new V3();
+    this.focus = { d: sec || 0.001, p: new V3(...p), t: new V3(...t), was, sec, drift: drift && new V3(...drift) }; if (!sec || was) this.camK = 1; if (!sec) this.shake = 0;
+  }
+  release(sec = 0.8) { if (this.focus) this.focus.out = sec; }        // back to the whole house
+  // ---- the story: people and things that are only there for a moment ----
+  who(k) {   // made the first time somebody asks for them
+    if (this.A[k]) return this.A[k]; const r = { blank: () => santa(0, 'blank'), dad: () => santa(0, 'dad'), pip, sam: () => sleeper(true) }[k]();
+    r.sq = new Spring(260, 13); r.hat = new Drag(95, 6.5, 0.05); r.root.visible = false; this.S.add(r.root); return this.A[k] = { k, r, on: false, x: 0, z: 0, yaw: 0, face: 0, ph: 0, talk: 0, look: 0, t: 0, scale: { dad: 1.1, sam: 1.12, pip: 0.97 }[k] || 1 };
+  }
+  enter(k, o) { const a = this.who(k); Object.assign(a, { on: true, to: null, pose: null, shut: false, talk: 0, look: 0, lookTo: 0, v: 1.3, t: 0, y: null, out: false, still: false, reach: false, slow: 0, nod: 0 }, o); if (o.face == null) a.face = a.yaw; else if (o.yaw == null) a.yaw = o.face; return a; }
+  leave(k, magic) { const a = this.A[k]; if (!a || !a.on) return; a.on = false; a.r.root.visible = false; if (magic) this.vanish(a.x, a.z, 1); }
+  talk(k, sec) { const a = this.A[k]; if (a) a.talk = sec; }
+  vanish(x, z, n = 0.6) { const fx = this.fx; fx.burst(12 * n, x, 0.8, z, 1.5, 1.4, '#eaf1ff', 0.7, PUFF, { r: 0.25, ry: 0.6, drag: 2, g: 0.5, alpha: 0.6 }); fx.burst(16 * n, x, 0.9, z, 1.1, 2.2, '#ffffff', 0.11, FLAKE, { r: 0.3, ry: 0.7, drag: 1.4, g: -0.7, sway: 0.8, floor: 0.03, whirl: 4 }); fx.burst(6 * n, x, 1, z, 1.2, 1.2, GOLDS, 0.24, STAR, { r: 0.3, ry: 0.5, hot: 2 }); }
+  restage(o) {   // o as for reset
+    this.chapter = o.chapter || 1; this.risen = false; for (const k in this.A) { this.A[k].on = false; this.A[k].r.root.visible = false; } const D = this.A.dad; if (D) { D.r.head.add(D.r.beard); D.r.beard.position.set(0, 0, 0); D.r.beard.rotation.set(0, 0, 0); D.r.beard.scale.setScalar(1); } if (this.A.pip) this.boots(true);
+    for (const n of [...this.notes, ...this.hers, this.paper, this.green.root, this.musicBox]) n.visible = false; this.paperT = this.greenT = -1; this.ajar = 0; for (const c of this.carrots) c.visible = true; this.ate = 0; this.out.tracks.material.opacity = o.morning ? 0 : 1; this.snowOver = false; this.under.map = this.page.material.map = this.days[24];
+    if (o.chapter === 2) this.who('blank'); if (o.chapter === 3) for (const k of ['dad', 'pip', 'sam']) this.who(k); this.cot.visible = !!o.cot; if (o.cot) this.tuck();
+    if (o.morning) { this.under.map = this.page.material.map = this.days[25]; this.sunrise(true); this.risen = true; } else if (this.mornTo) this.sunset();
+  }
+  tuck() { this.cot.visible = true; this.cot.up.visible = true; this.cot.flat.visible = false; this.enter('pip', { x: -4.42, z: 3.02, y: 0.6, pose: 'cot', shut: true }); this.A.pip.r.plugs.visible = true; }
+  boots(both) { const r = this.A.pip.r, b = r.boots[1]; if (both) { r.legR.add(b); b.position.set(0, 0, 0); b.rotation.set(0, 0, 0); } else { r.armR.add(b); b.position.set(-0.05, -0.12, 0.14); b.rotation.set(0.5, 0, 0.1); } }
+  sunrise(now) { this.dayMap ||= sky(true); this.nightMap ||= this.S.background; this.S.background = this.dayMap; for (const o of this.out.night) o.visible = false; this.mornTo = 1; this.morn = now ? 1 : 0; }
+  sunset() { this.S.background = this.nightMap; for (const o of this.out.night) o.visible = true; this.mornTo = this.morn = 0; this.key.color.set('#ffe6c8'); this.key.intensity = 1.75; this.hemi.intensity = 1.18; this.beam.u.day.value = 0; }
+  daylight(dt) {   // slowly: nothing in this house is ever switched on at once
+    this.morn += (this.mornTo - this.morn) * min(1, dt * 0.55); const k = this.morn, C = this.dc || (this.dc = ['#cfd9ee', '#fff0dc', '#e9f0ff'].map(c => new THREE.Color(c)));
+    this.S.fog.color.copy(this.night).lerp(C[0], 0.25 + 0.75 * k); this.S.backgroundIntensity = 0.35 + 0.65 * k; this.hemi.color.copy(C[2]); this.hemi.intensity = 0.85 + 0.75 * k; this.key.color.copy(C[1]); this.key.intensity = 0.8 + 1.65 * k; this.moon.intensity = 0.3; this.lamp.intensity *= 1 - 0.8 * k; this.gLamp.material.opacity = 0.42 * (1 - 0.7 * k); this.beam.u.day.value = 1; this.beam.u.k.value = 0.2 + 0.95 * k;
+  }
+  // the parts of the night that belong to the story; true: nothing else to do for this event
+  tell(e, sim) {
+    const fx = this.fx, me = this.me;
+    if (e.type === 'carrot' && this.chapter === 3) { const c = this.carrots[8 - this.ate++]; if (c) c.visible = false; return false; }
+    if (e.type === 'green') { this.greenT = 0; return true; }
+    if (e.type === 'corner') {
+      for (const s of e.santas) this.vanish(s.x, s.z); for (const g of e.gifts) this.vanish(g.x, g.z, 0.5); for (const s of this.san) { s.id = 0; s.root.visible = false; } for (const c of this.carrots) c.visible = false; this.fall = null; this.faller.root.visible = false; this.bulge.value.z = 0; this.carB = null; this.acts = null;
+      for (const d of this.dr) if (d.mode === 'on' || d.mode === 'eat') { d.mode = 'go'; d.t = 0; d.from = d.root.position.clone(); } else { d.mode = 'off'; d.root.visible = false; } if (this.cot.visible) { this.cot.up.visible = false; this.cot.flat.visible = true; } if (this.A.pip) { this.A.pip.r.plugs.visible = false; this.A.pip.on = false; this.A.pip.r.root.visible = false; } this.roar.kick(4); return true;
+    }
+    if (e.type === 'rouse') {
+      if (e.id === 'window') { this.onEvent({ type: 'sing', n: 7 }, sim); this.act('noop'); }
+      if (e.id === 'tree') { this.act('noop'); this.onEvent({ type: 'treeWakes' }, sim); this.treeV = 7; this.rattle(0.25); }
+      if (e.id === 'gift') { this.act('grab'); this.paperT = 0; const g = sim.gifts[0]; fx.burst(26, g.x, 0.7, g.z, 2.9, 1.8, ['#ff6b5a', '#ffd86b', '#7fd0ff', '#8ff0a0', '#ff9fd0'], 0.11, PAPER, { g: -5, drag: 1.6, up: 0.3, floor: 0.03, sway: 0.7, whirl: 8 }); fx.burst(12, g.x, 0.7, g.z, 1.9, 0.9, GOLDS, 0.3, STAR, { g: 0.5, hot: 2.4, up: 0.2 }); }
+      if (e.id === 'fire') { this.act('log'); this.onEvent({ type: 'fireOut' }, sim); fx.burst(16, FX, 0.5, -2.4, 1.8, 1.3, '#cfd6e6', 0.7, PUFF, { alpha: 0.6, drag: 1.4, g: 1 }); }
+      if (e.id === 'basket') { this.act('grab'); this.onEvent({ type: 'deerCome', n: 5 }, sim); for (let i = 0; i < 4; i++) this.loose.throw('twig', 5.9, 0.75, 2.8, rr(-1.4, 0.6), rr(1.4, 2.6), rr(-1, 0.6), { sc: 0.7 }); }
+      return true;
+    }
+    if (e.type === 'awake') { me.sq.kick(9); this.bubPop(); this.bump(0.2); return true; }
+    return e.type === 'hat' || e.type === 'notYet';
+  }
+  unbeard() { const r = this.who('dad').r; r.armR.add(r.beard); r.beard.position.set(0.02, -0.42, 0.12); r.beard.rotation.set(0.9, 0.2, 0.2); r.beard.scale.setScalar(0.82); this.fx.burst(8, FX, 1.3, -1.35, 0.7, 0.9, '#ffffff', 0.16, PUFF, { alpha: 0.5, drag: 2 }); r.sq.kick(2.5); }
+  updStory(sim, dt, T) {
+    // the present that must not be opened: it only ever stands there
+    if (this.greenT >= 0) { const t = this.greenT += dt, k = cl(t / 0.7, 0, 1), G = this.green, R = G.root; R.visible = true; R.position.set(lerp(4.3, GREEN.x, k), sin(k * PI) * 1.1, lerp(-1.7, GREEN.z, k)); R.rotation.y = -0.25 + (1 - k) * 5; R.scale.setScalar(0.35 + 0.65 * backOut(k)); }
+    if (this.paperT >= 0) {   // the drawing comes up out of the box, is looked at, and ends up on the rug
+      const t = this.paperT += dt, g = sim.gifts[0], P = this.paper, k = smooth(0.35, 1.3, t), d = smooth(5.4, 6.6, t), gx = g ? g.x : -0.3, gz = g ? g.z : 1.9; P.visible = t > 0.35; P.position.set(gx + d * 0.95, lerp(0.35, 1.42, k) * (1 - d) + 0.06 * d + 0.03 * sin(T * 1.7) * k * (1 - d), gz + 0.42 * k - 0.3 * d); P.rotation.set(-0.1 - (H - 0.12) * d, 0.05 * sin(T * 1.1) * (1 - d), 0.03 * sin(T * 1.4) + 0.25 * d); P.scale.setScalar(0.3 + 0.7 * k);
+    }
+    if (sim.bare && this.carrots[0].visible) for (const c of this.carrots) c.visible = false;
+    if (this.snowOver) this.out.tracks.material.opacity = max(0, this.out.tracks.material.opacity - dt * 0.34);
+    const P = this.A.pip; if (P && P.on && P.out && sim.stage === 'wake') { const k0 = CUE.corner / NIGHT, k = cl((sim.k - k0) / (1 - k0), 0, 1), [x, z] = track(0.3 + 0.48 * k); P.to = [x, z]; P.v = 0.95; P.lookTo = !P.go && sin(T * 0.6) > 0.55 ? -1.0 : 0; }       // along his footprints, looking back now and then
+    for (const k in this.A) { const a = this.A[k]; if (a.on) this.pose(a, dt, T); }
+    const B = this.musicBox; if (B.visible && P) { P.r.body.localToWorld(B.position.set(0, 0.2, 0.42)); B.quaternion.copy(P.r.root.quaternion); }
+  }
+  pose(a, dt, T) {   // walking, standing, talking, sitting on a bed, lying in one
+    const r = a.r, R = r.root, B = r.body, br = sin(T * 2.1 + a.scale * 9), S = a.scale; a.t += dt; a.talk = max(0, a.talk - dt); let go = 0;
+    if (a.to) { const dx = a.to[0] - a.x, dz = a.to[1] - a.z, l = hypot(dx, dz), s = min(l, a.v * dt); if (l > 0.03) { a.x += dx / l * s; a.z += dz / l * s; a.face = Math.atan2(dx, dz); go = 1; } else { a.to = null; if (a.then != null) a.face = a.then; } }
+    a.go = go; a.yaw += angle(a.face, a.yaw) * min(1, dt * (a.slow || 6)); a.ph += dt * (5.2 + a.v * 3.4) * go; a.w = (a.w || 0) + (go - (a.w || 0)) * min(1, dt * 9); const sw = sin(a.ph) * a.w, cw = cos(a.ph) * a.w, sq = cl(r.sq.step(dt, 0, 0.45) * 0.5, -0.3, 0.35);
+    R.visible = true; R.rotation.set(0, a.yaw, 0); R.scale.set(S * (1 - sq * 0.5), S * (1 + sq), S * (1 - sq * 0.5)); R.position.set(a.x, (a.y ?? (a.x > 6.7 ? groundOut(a.x, a.z) * smooth(6.7, 7.3, a.x) : this.floorY(a.x, a.z))) + abs(cw) * 0.03, a.z);
+    B.position.y = 0.32; B.rotation.set(0.03 * a.w, sw * 0.1, cw * 0.05); B.scale.setScalar(1 + 0.011 * br); if (r.legL) { r.legL.visible = r.legR.visible = true; r.legL.rotation.set(sw * 0.8, 0, 0); r.legR.rotation.set(-sw * 0.8, 0, 0); r.legL.position.y = 0.34 + max(0, cw) * 0.05; r.legR.position.y = 0.34 + max(0, -cw) * 0.05; }
+    r.armL.visible = r.armR.visible = a.pose !== 'cot'; r.armL.rotation.set(-sw * 0.7, 0, -0.16 - 0.02 * br); r.armR.rotation.set(sw * 0.7, 0, 0.16 + 0.02 * br); a.look += ((a.lookTo || 0) - a.look) * min(1, dt * 5); r.head.rotation.set((a.nod || 0) + 0.02 * br, a.look, 0.03 * sin(T * 0.9 + S * 5));
+    const m = a.talk > 0 ? 0.3 + 0.6 * abs(sin(T * 10.5) * sin(T * 6.1 + 1)) : 0; r.mouth.scale.set(0.62 + m * 0.2, 0.2 + m, 1); if (a.talk > 0) r.head.rotation.x += 0.035 * sin(T * 7); if (a.shut) { r.eyesShut.visible = true; r.eyesOpen.visible = false; }
+    if (a.pose === 'cot') { R.quaternion.copy(BEDQ); R.scale.setScalar(S * 0.95); r.legL.visible = r.legR.visible = false; r.head.rotation.set(0.06 + 0.02 * br, -0.85, 0); r.mouth.scale.set(0.4, 0.22 + 0.1 * br, 1); }
+    if (a.pose === 'bed') { r.legL.visible = r.legR.visible = false; r.armL.rotation.set(-0.5, 0, -0.14); r.armR.rotation.set(a.reach ? -1.15 : -0.5, 0, a.reach ? -0.15 : 0.14); }                                    // sitting up, the quilt over his knees
+    if (a.pose === 'edge') { r.legL.rotation.x = -1.35 + 0.1 * sin(T * 2.6); r.legR.rotation.x = -1.35 - 0.1 * sin(T * 2.6 + 0.7); r.armL.rotation.set(-1.05, 0, 0.32); r.armR.rotation.set(-1.05 + 0.1 * sin(T * 5), 0, -0.32); r.head.rotation.x += 0.12; }     // on the edge of the bed, with something in her lap
+    if (a.pose === 'boot') { const h = a.talk > 0 || a.still ? 0 : abs(sin(T * 5.2)); R.position.y += 0.06 * h; B.rotation.set(0.42 - (a.still ? 0.36 : 0), 0, 0.08 * sin(T * 5.2) * (a.still ? 0 : 1)); r.legR.rotation.x = a.still ? 0 : -1.05; r.armL.rotation.set(-0.9, 0, 0.2); r.armR.rotation.set(-0.75, 0, -0.15); }          // one on, one to go
+    if (a.pose === 'beard') { const k = keys(a.t, [[0, 0], [0.5, 1], [1.0, 1], [1.7, 0]]); r.armR.rotation.set(-2.15 * k - 0.1, 0, lerp(0.16, -0.55, k)); B.rotation.x += 0.08 * k; r.head.rotation.x -= 0.12 * k; }
+    this.sway(r, dt, a.x, a.z, a.yaw);
+  }
+  clearRoom(sim) {   // behind closed eyes: everybody has gone home
+    sim.santas = []; sim.gifts = []; sim.hold = { kind: null, n: 0, ids: [] }; Object.assign(sim.win, { state: 'quiet', t: 1e9 }); sim.deer.st = 'none'; sim.fire.fuel = 0.55; sim.rush = false; sim.tree.g = this.treeG = 0.08; this.treeV = 0; sim.player.inBed = true; this.acts = null; this.ajar = 0; this.doorT = 0; this.fall = null;
+    for (const d of this.dr) { d.mode = 'off'; d.root.visible = false; } for (const c of this.car) c.up.set(-1.75); for (const k in this.A) this.leave(k); this.world.clear(); this.fx.clear(); this.shake = 0; for (const o of [this.green.root, this.paper, this.musicBox]) o.visible = false; this.greenT = this.paperT = -1; for (const h of this.sashH) h.a = h.v = 0;
+  }
+  lookAtCalendar(now) { this.focus = { d: now ? 0.001 : 1.2, p: new V3(CAL.x + 0.05, CAL.y + 0.08, CAL.z + 3.6), t: new V3(CAL.x, CAL.y - 0.24, CAL.z) }; if (now) this.camK = 1; }
   get stats() { return this.post.info || this.R.info.render; }
   render() {
     const M = this.R.shadowMap, s = this.ad.s, every = this.ad.lazy ? 3 : s ? 2 : 1; if (this.ad.lazy) this.post.lighter(); this.fx.k = s >= 2 ? 0.6 : 1; M.autoUpdate = every === 1; this.fr = (this.fr || 0) + 1; if (this.fr % every === 0) M.needsUpdate = true; this.post.render(this.S, this.cam);

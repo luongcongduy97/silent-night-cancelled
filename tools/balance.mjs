@@ -3,8 +3,8 @@ import { Sim } from '../src/sim.js';
 import { pathToFileURL } from 'node:url';
 const N = +process.argv[2] || 200, DT = 1 / 30;
 export const BOTS = { idle: null, clumsy: { react: 3, think: 1.6, miss: 0.35 }, novice: { react: 2.2, think: 1.1, miss: 0.25 }, average: { react: 1.4, think: 0.6, miss: 0.1 }, good: { react: 0.7, think: 0.2, miss: 0.02 } };
-export function play(seed, b, mercy = 0) {
-  const s = new Sim({ seed, mercy }); const seenAt = {}; let busy = 0, peak = 0, maxS = 0;
+export function play(seed, b, mercy = 0, chapter = 1) {
+  const s = new Sim({ seed, mercy, chapter }); const seenAt = {}; let busy = 0, peak = 0, maxS = 0;
   while (s.phase === 'play') {
     if (b) {
       const A = s.alerts(); for (const a of A) seenAt[a.id] ??= s.t; for (const id in seenAt) if (!A.some(a => a.id === id)) delete seenAt[id];
@@ -18,7 +18,7 @@ export function play(seed, b, mercy = 0) {
     }
     s.step(DT); s.events.length = 0; peak = Math.max(peak, s.noise); maxS = Math.max(maxS, s.santasIn);
   }
-  return { won: s.phase === 'won', t: s.t, peak, maxS, by: s.culprit() };
+  return { won: s.phase === 'won' || s.phase === 'awake', t: s.t, peak, maxS, by: s.culprit() };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) for (const [name, b] of Object.entries(BOTS)) for (const mercy of name === 'clumsy' || name === 'novice' ? [0, 1, 2, 3] : [0]) {
   const r = []; for (let i = 0; i < N; i++) r.push(play(i + 1, b, mercy));

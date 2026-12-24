@@ -15,7 +15,7 @@ const STEP = [0, 2, 4, 5, 7, 9, 11], third = m => { const o = Math.floor(m / 12)
 const SONGS = { jingle: { n: J, bpm: 176, c: JB, m: 4 }, silent: { n: S, bpm: 92, c: SB, m: 3 }, deck: { n: D, bpm: 168, c: DB, m: 4 } };
 
 export class Audio {
-  constructor() { this.C = null; this.vol = 0.7; this.mus = 0.7; this.last = {}; this.voices = 0; this.tempo = 1; this.duck = 0; this.sing = { on: false, n: 0, open: 0 }; this.mouth = 0;
+  constructor() { this.C = null; this.vol = 0.7; this.mus = 0.7; this.last = {}; this.voices = 0; this.tempo = 1; this.duck = 0; this.sing = { on: false, n: 0, open: 0 }; this.mouth = 0; this.still = this.hymn = false;     // still: the music box has stopped; hymn: for once the carolers sing the right song
     try { const q = JSON.parse(localStorage.getItem('snc_audio') || '{}'); if (isFinite(q.vol)) this.vol = cl(q.vol, 0, 1); if (isFinite(q.mus)) this.mus = cl(q.mus, 0, 1); } catch (e) { } }
   save() { try { localStorage.setItem('snc_audio', JSON.stringify({ vol: this.vol, mus: this.mus })); } catch (e) { } }
   setVol(v) { this.vol = cl(v, 0, 1); if (this.C) this.master.gain.setTargetAtTime(1.7 * this.vol, this.C.currentTime, 0.04); this.save(); }
@@ -53,7 +53,7 @@ export class Audio {
     const C = this.C; if (!C || C.state !== 'running') { this.mouth = Math.abs(Math.sin(performance.now() / 170)); return; }
     const t = C.currentTime, set = (p, v, k = 0.12) => p.setTargetAtTime(v, t, k), w = sim.win, open = w.state === 'open', muf = w.state === 'muffled' || w.state === 'knock', sing = playing && (open || w.state === 'muffled');
     set(this.carG.gain, sing ? (open ? 0.5 + 0.05 * w.n : 0.3) : 0, open ? 0.25 : 0.08); set(this.carLP.frequency, open ? 5200 : 420, 0.05);
-    set(this.boxDuck.gain, sing && open ? 0.18 : muf ? 0.6 : 1, 0.3); set(this.wind.gain, open ? 0.12 : 0.05, 0.4); set(this.fireBed.gain, playing ? 0.16 * Math.min(1, sim.fire.fuel * 2) : 0.08, 0.3);
+    set(this.boxDuck.gain, this.still ? 0 : sing && open ? 0.18 : muf ? 0.6 : 1, this.still ? 0.12 : 0.3); set(this.wind.gain, open ? 0.12 : 0.05, 0.4); set(this.fireBed.gain, playing ? 0.16 * Math.min(1, sim.fire.fuel * 2) : 0.08, 0.3);
     if (playing && sim.fire.fuel > 0 && Math.random() < 0.05) this.hiss(rr(1500, 3800), 900, 2, t, rr(0.02, 0.05), rr(0.02, 0.06), this.pan(0.9), 0.003);
     // hooves: a lazy clip-clop that gets busier with every reindeer
     if (playing && sim.deer.st === 'stomp') { if (!(this.hoof > t - 0.4)) this.hoof = t + 0.02; while (this.hoof < t + 0.12) { const a = rr(0.09, 0.16); this.tone('sine', rr(105, 150), 60, this.hoof, 0.09, a, this.deerP || (this.deerP = this.pan(1)), 0.005); this.tone('triangle', rr(420, 560), 300, this.hoof, 0.035, a * 0.25, this.deerP, 0.003); this.hoof += (this.hi = !this.hi) ? 0.12 : 0.34 - 0.035 * sim.deer.n; } }
@@ -77,7 +77,7 @@ export class Audio {
       this.next.box += d;
     }
     if (sing) {
-      if (!this.wasSing) { this.idx.car = 0; this.mq = []; this.next.car = t + 0.05; this.csong = SONGS[(w.visits % 3 === 0) ? 'deck' : 'jingle']; }
+      if (!this.wasSing) { this.idx.car = 0; this.mq = []; this.next.car = t + 0.05; this.csong = SONGS[this.hymn ? 'silent' : (w.visits % 3 === 0) ? 'deck' : 'jingle']; }
       while (this.next.car < t + 0.25) {
         const [m, b] = this.csong.n[this.idx.car++ % this.csong.n.length], d = b * 60 / (this.csong.bpm * this.tempo), tt = this.next.car, AH = [[730, 6, 1], [1150, 8, 0.55], [2500, 9, 0.25]], OH = [[480, 6, 1], [880, 8, 0.5], [2400, 9, 0.18]];
         const V = Math.min(4, Math.ceil(w.n / 2) + 1), H = [m, m - 12, third(m), m + 12]; for (let i = 0; i < V; i++) this.sung(mtof(H[i]) * (i === 1 ? 0.985 : i === 2 ? 1.012 : 1), tt + (i === 2 ? 0.05 : i * 0.012), d * 0.93, 0.3 / Math.sqrt(V), b >= 2 ? OH : AH, this.carLP, { size: i === 1 ? 0.88 : 1.05 });
@@ -92,6 +92,11 @@ export class Audio {
     if (!this.ok(k, { step: 200, ho: 160, door: 300 }[k] || 60)) return; const t = this.C.currentTime + 0.005, x = o.x ?? 0, P = this.pan(x);
     const HO = [[430, 5, 1], [800, 7, 0.6], [2300, 8, 0.12]];
     switch (k) {
+      case 'phone': for (const d of [0, 0.55, 1.5, 2.05]) for (let i = 0; i < 2; i++) this.tone('square', 172 + i * 3, 168, t + d, 0.36, 0.035, P, 0.02); break;                       // buzzing on a wooden table
+      case 'crayon': for (let i = 0; i < 3; i++) this.hiss(2100 + i * 300, 1500, 1.6, t + i * 0.1, 0.1, 0.09, P, 0.02); break;
+      case 'boots': for (let i = 0; i < 2; i++) { this.tone('sine', 150, 90, t + i * 0.26, 0.09, 0.16, P, 0.005); this.hiss(700, 400, 1.4, t + i * 0.26, 0.09, 0.08, P, 0.006); } break;
+      case 'hush': this.tone('sine', 392, 389, t, 2.6, 0.05, P, 0.4); this.hiss(900, 260, 0.7, t, 1.6, 0.09, P, 0.1); break;
+      case 'stir': [[392, 0], [523, .16], [659, .32]].forEach(([f, d], i) => this.tone('sine', f * (1 + (o.n || 0) * 0.06), f * (1 + (o.n || 0) * 0.06), t + d, 0.9, 0.1, P)); break;
       case 'click': this.tone('sine', 700, 480, t, 0.07, 0.12, P); break;
       case 'step': this.tone('sine', 120, 80, t, 0.07, 0.05, P); break;
       case 'noop': this.hiss(500, 300, 1.5, t, 0.5, 0.05, P, 0.15); break;                                     // a sleepy sigh
