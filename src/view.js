@@ -1,18 +1,15 @@
 // Three.js view of the simulation: the doll's-house set, the cast and the effects. Reads Sim, never changes it.
 import * as THREE from 'three';
-import { AdaptiveRes, Particles, TAU, backOut, ball, box, cl, cone, cyl, lerp, merge, ring, rr, smooth, tint, put } from './kit.js';
+import { AdaptiveRes, Particles, TAU, backOut, cl, lerp, rr, smooth } from './kit.js';
+import { DETAIL } from './sculpt.js';
 import { MAT, caroler, carrot, gift, mesh, reindeer, santa, sleeper } from './people.js';
-import { Bulbs, Flames, curtain, dress, fir, glow, sky, tier } from './decor.js';
-import { ROOM, SPOTS, DOOR, MAX_GIFTS, MAX_SANTAS } from './sim.js';
-const V3 = THREE.Vector3, FOV = 30, WX = -3.6, WW = 2.6, WY0 = 1.35, WY1 = 3.35, FX = 0.9, BACK = ROOM.z0;
+import { Bulbs, Contact, Flames, glow, outside, sky } from './decor.js';
+import { BACK, CAL, FX, WX, breast, calendarFrame, calendarPage, curtain, door, embers, fireLogs, furniture, logGeo, mantel, pictures, quilt, roof, rug, sashes, shell, tree } from './house.js';
+import { reflections } from './skins.js';
+import { SPOTS, DOOR, MAX_GIFTS, MAX_SANTAS } from './sim.js';
+const V3 = THREE.Vector3, FOV = 30;
 const BEDQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V3(0, 0, -1), new V3(-1, 0, 0), new V3(0, 1, 0)));   // on his back, head on the pillow
-export const CAL = new V3(-1.16, 2.72, BACK + 0.03);
-
-let FR; function frost() {   // window glass: nearly clear, white creeping in from the corners
-  if (FR) return FR; const c = document.createElement('canvas'); c.width = 128; c.height = 192; const x = c.getContext('2d'); x.fillStyle = 'rgba(190,215,255,.26)'; x.fillRect(0, 0, 128, 192);
-  for (const [a, b] of [[0, 0], [128, 0], [0, 192], [128, 192], [0, 96], [128, 96], [64, 192]]) { const g = x.createRadialGradient(a, b, 0, a, b, 54); g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 192); }
-  return FR = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
-}
+export { CAL };
 export class View {
   constructor(parent) {
     const R = this.R = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -20,102 +17,36 @@ export class View {
     parent.appendChild(R.domElement); this.el = R.domElement; this.ad = new AdaptiveRes(R); this.ad.apply();
     this.S = new THREE.Scene(); this.S.background = sky(); this.S.fog = new THREE.Fog('#2a3d78', 27, 62);
     this.cam = new THREE.PerspectiveCamera(FOV, 1.78, 0.5, 90); this.camK = 0; this.shake = 0; this.T = 0; this.tmp = new V3(); this.ray = new THREE.Raycaster();
-    this.lights(); this.house(); this.outside(); this.props(); this.cast();
+    if (matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) < 4) DETAIL.k = 1.45;   // phones get slightly coarser figures
+    this.S.environment = reflections(R); this.S.environmentIntensity = 0.5; this.lights(); this.house(); this.weather(); this.props(); this.cast();
     this.fx = new Particles(700); this.S.add(this.fx.obj); this.resize();
   }
   lights() {
-    const S = this.S; S.add(new THREE.HemisphereLight('#b9ccff', '#6a4636', 1.35));
+    const S = this.S; S.add(new THREE.HemisphereLight('#bccbf7', '#8a5f48', 1.32));
     const k = this.key = new THREE.DirectionalLight('#ffe9cf', 1.75); k.position.set(-6, 15, 13); k.target.position.set(0, 0, -1); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); Object.assign(k.shadow.camera, { left: -11, right: 11, top: 9, bottom: -9, near: 4, far: 34 }); k.shadow.bias = -0.0006; k.shadow.normalBias = 0.03; k.shadow.radius = 3; S.add(k, k.target);
     this.fireL = new THREE.PointLight('#ff8a3c', 20, 9, 1.8); this.fireL.position.set(FX, 1.0, -1.7); this.lamp = new THREE.PointLight('#ffc98a', 5, 5, 1.6); this.lamp.position.set(-5.5, 2.0, 0.2);
     this.moonL = new THREE.PointLight('#ffe0b8', 16, 2.75, 1.0); this.moonL.position.set(WX, 3.0, -3.75); S.add(this.fireL, this.lamp, this.moonL);
   }
   house() {
-    const g = [], f0 = [], h = ROOM.h, T = 0.26, wall = '#5d8a86', wall2 = '#507c7b', wood = '#e6d3b1', trim = '#f3e7d0';
-    // floor boards
-    for (let i = 0; i < 16; i++) for (let z = -3.4, n = i; z < 3.38; n++) { const l = Math.min(3.4 - z, [2.3, 1.6, 2.9, 1.9][(n * 5 + i) % 4]); f0.push(box(0.797, 0.16, l - 0.018, ['#9a6440', '#8d5937', '#a56f48', '#955f3b', '#875434'][(n * 7 + i * 3) % 5], -6.095 + i * 0.8127, -0.08, z + l / 2)); z += l; }
-    f0.push(box(13.5, 0.4, 7.2, '#5d3a28', 0, -0.37, -0.05));
-    // back wall around the window, striped paper over panelling
-    const bw = (x0, x1, y0, y1) => { const n = Math.max(1, Math.round((x1 - x0) / 0.5)), w = (x1 - x0) / n; for (let i = 0; i < n; i++) f0.push(tint(put(new THREE.PlaneGeometry(w, y1 - y0), x0 + w * (i + 0.5), (y0 + y1) / 2, BACK), i % 2 ? wall : wall2)); if (y1 > 2) for (let i = 1; i < n; i += 2) for (let y = Math.max(y0, 1.3) + 0.22, r = 0; y < y1 - 0.3; y += 0.46, r++) f0.push(tint(put(new THREE.CircleGeometry(0.055, 4), x0 + w * (i + 0.5), y, BACK + 0.004), '#7ba79f')); };
-    bw(-6.5, WX - WW / 2, 0, h); bw(WX + WW / 2, 6.5, 0, h); bw(WX - WW / 2, WX + WW / 2, 0, WY0); bw(WX - WW / 2, WX + WW / 2, WY1, h);
-    f0.push(box(13, 1.05, 0.06, wood, 0, 0.52, BACK + 0.02), box(13, 0.1, 0.12, trim, 0, 1.08, BACK + 0.04), box(13, 0.18, 0.12, trim, 0, 0.09, BACK + 0.05), box(13, 0.16, 0.2, trim, 0, h - 0.08, BACK + 0.06));
-    // side walls (the right one has the door)
-    const sw = (x, z0, z1, y0, y1) => g.push(box(T, y1 - y0, z1 - z0, wall2, x, (y0 + y1) / 2, (z0 + z1) / 2)), xl = -6.5 - T / 2, xr = 6.5 + T / 2, d0 = DOOR.z - 0.8, d1 = DOOR.z + 0.8;
-    sw(xl, BACK - T, 3.4, 0, h); sw(xr, BACK - T, d0, 0, h); sw(xr, d1, 3.4, 0, h); sw(xr, d0, d1, 2.75, h);
-    g.push(box(0.06, 1.05, 6.8, wood, -6.48, 0.52, 0), box(0.12, 0.1, 6.8, trim, -6.46, 1.08, 0), box(0.06, 1.05, d0 + 3.4, wood, 6.48, 0.52, (d0 - 3.4) / 2), box(0.06, 1.05, 3.4 - d1, wood, 6.48, 0.52, (3.4 + d1) / 2));
-    g.push(box(0.36, 2.85, 0.14, trim, xr, 1.42, d0 - 0.05), box(0.36, 2.85, 0.14, trim, xr, 1.42, d1 + 0.05), box(0.36, 0.16, 1.86, trim, xr, 2.83, DOOR.z));
-    // window frame
-    g.push(box(WW + 0.4, 0.14, 0.42, trim, WX, WY0 - 0.05, BACK + 0.08), box(WW + 0.34, 0.16, 0.36, trim, WX, WY1 + 0.06, BACK), box(0.16, WY1 - WY0, 0.36, trim, WX - WW / 2 - 0.06, (WY0 + WY1) / 2, BACK), box(0.16, WY1 - WY0, 0.36, trim, WX + WW / 2 + 0.06, (WY0 + WY1) / 2, BACK));
-    // chimney breast with a real opening
-    const br = ['#a4523c', '#97492f', '#b05c45', '#8d4431'], cz = -2.95, cd = 0.9; let q = 0;
-    const brick = (x0, x1, y0, y1) => { for (let y = y0, r = 0; y < y1 - 0.01; y += 0.2, r++) for (let x = x0 - (r % 2 ? 0.2 : 0); x < x1 - 0.01; x += 0.4) { const a = Math.max(x, x0), b = Math.min(x + 0.4, x1); if (b - a > 0.05) g.push(box(b - a - 0.025, 0.175, cd, br[(q = q * 5 + 3 & 1023) % 4], (a + b) / 2, y + 0.1, cz)); } g.push(box(x1 - x0 - 0.02, y1 - y0, cd - 0.04, '#cdb7a2', (x0 + x1) / 2, (y0 + y1) / 2, cz)); };
-    brick(-0.5, 0.15, 0, 1.6); brick(1.65, 2.3, 0, 1.6); brick(-0.5, 2.3, 1.6, 2);
-    g.push(box(3.1, 0.18, 1.15, '#7a4a2e', FX, 2.08, -2.9, 0.04), box(2.9, 0.08, 1.3, '#7d7672', FX, 0.04, -2.75), box(1.5, 1.6, 0.1, '#1d1412', FX, 0.8, -3.36));
-    const fm = mesh(f0); fm.castShadow = false; this.S.add(fm, mesh(g));
-    const breast = []; for (let y = 2.2, r = 0; y < h; y += 0.2, r++) for (let x = -0.1 - (r % 2 ? 0.2 : 0); x < 1.9; x += 0.4) { const a = Math.max(x, -0.1), b = Math.min(x + 0.4, 1.9); if (b - a > 0.05) breast.push(box(b - a - 0.025, 0.175, 0.66, br[(q = q * 5 + 3 & 1023) % 4], (a + b) / 2, y + 0.1, -3.05)); }
-    breast.push(tint(put(new THREE.BoxGeometry(1.98, h - 2.2, 0.62, 4, 16, 1), FX, (h + 2.2) / 2, -3.05), '#cdb7a2')); this.breast = mesh(breast);
-    // the lump that travels down the chimney
-    this.breast.material = MAT.soft.clone(); this.bulge = { value: new V3(FX, -9, 0) };
-    this.breast.material.onBeforeCompile = s => { s.uniforms.uB = this.bulge; s.vertexShader = 'uniform vec3 uB;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      {float b=exp(-pow((position.y-uB.y)*2.6,2.))*uB.z;transformed.x+=(position.x-uB.x)*.38*b;transformed.z+=(position.z+3.4)*.75*b;}`); };
-    this.S.add(this.breast);
-    // roof (the slope facing us), snow on it, chimney stack
-    const o = [], rl = 2.5, ra = 0.62, rx = (y, d) => [0, 4.55 + Math.sin(ra) * d + Math.cos(ra) * y, -3.55 - Math.cos(ra) * d + Math.sin(ra) * y];
-    o.push(tint(put(new THREE.BoxGeometry(14.4, 0.22, rl), ...rx(0, rl / 2), ra), '#6d3b34')); this.roofAt = d => rx(0.42, d);
-    const sn = put(new THREE.BoxGeometry(14.7, 0.34, rl + 0.15, 40, 3, 10), 0, 0, 0), p = sn.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), zz = p.getZ(i), y = p.getY(i); if (y > 0) p.setY(i, y + 0.08 * Math.sin(x * 1.7) * Math.cos(zz * 2) + 0.05 * Math.sin(x * 4.1 + zz)); else if (zz > rl / 2 - 0.2) p.setY(i, y - 0.12 - 0.14 * Math.abs(Math.sin(x * 2.3))); }
-    sn.computeVertexNormals(); o.push(tint(put(sn, ...rx(0.26, rl / 2), ra), '#e9f1ff'));
-    for (let y = 4.4, r = 0; y < 6.9; y += 0.22, r++) for (let x = 0.2 - (r % 2 ? 0.22 : 0); x < 1.6; x += 0.44) { const a = Math.max(x, 0.2), b = Math.min(x + 0.44, 1.6); if (b - a > 0.05) o.push(box(b - a - 0.03, 0.195, 1.2, br[(q = q * 5 + 3 & 1023) % 4], (a + b) / 2, y + 0.11, -4.7)); }
-    o.push(box(1.36, 2.6, 1.16, '#cdb7a2', FX, 5.7, -4.7), box(1.66, 0.16, 1.46, '#8d4431', FX, 7.04, -4.7), ring(0.6, 0.12, '#eef4ff', FX, 7.16, -4.7, Math.PI / 2, 0, 0, TAU, 1.2, 1, 1), cyl(0.5, 0.5, 0.05, '#120c0a', FX, 7.13, -4.7));
-    const om = mesh(o); om.castShadow = false; this.S.add(om);
-    // window sashes + door leaf
-    this.sash = [-1, 1].map(s => { const h = new THREE.Group(); h.position.set(WX + s * WW / 2, (WY0 + WY1) / 2, BACK - 0.1); const w = WW / 2 - 0.02, H = WY1 - WY0 - 0.04, f = []; for (const [a, b, c, d] of [[0.1, H, -s * 0.05, 0], [0.1, H, -s * (w - 0.05), 0], [w, 0.1, -s * w / 2, H / 2 - 0.05], [w, 0.1, -s * w / 2, -H / 2 + 0.05], [0.05, H, -s * w / 2, 0], [w, 0.05, -s * w / 2, 0]]) f.push(box(a, b, 0.09, '#f7eedd', c, d, 0)); h.add(mesh(f)); const gl = new THREE.Mesh(new THREE.PlaneGeometry(w, H), new THREE.MeshStandardMaterial({ color: '#cfe2ff', map: frost(), transparent: true, opacity: 0.8, roughness: 0.2, side: THREE.DoubleSide })); gl.position.x = -s * w / 2; h.add(gl); this.S.add(h); return h; }); this.sashA = 0;
-    this.door = new THREE.Group(); this.door.position.set(6.62, 0, d0); this.door.add(mesh([box(0.12, 2.72, 1.58, '#a2392f', 0, 1.36, 0.8, 0.03), box(0.16, 0.8, 1.1, '#8d2f27', 0, 0.65, 0.8, 0.02), box(0.16, 0.9, 1.1, '#8d2f27', 0, 1.85, 0.8, 0.02), ball(0.08, '#f0c040', -0.12, 1.25, 1.42), ring(0.3, 0.09, '#2f7d3f', -0.13, 1.9, 0.8, 0, Math.PI / 2, 0), ball(0.07, '#e0303a', -0.2, 1.62, 0.8)])); this.S.add(this.door); this.doorA = 0; this.doorT = 0;
+    const S = this.S, ra = 0.62, rx = (y, d) => [0, 4.55 + Math.sin(ra) * d + Math.cos(ra) * y, -3.55 - Math.cos(ra) * d + Math.sin(ra) * y]; shell(S); this.bulge = { value: new V3(FX, -9, 0) }; this.breast = breast(S, this.bulge);   // the lump that travels down the chimney
+    roof(S, rx, ra); this.roofAt = d => rx(0.42, d); this.sash = sashes(S); this.sashA = 0; this.door = door(S); this.doorA = this.doorT = 0;
   }
-  outside() {
-    const g = [], y = -0.55; g.push(tint(put(new THREE.PlaneGeometry(90, 60, 60, 40), 0, y, -14, -Math.PI / 2), '#a9bfe8'));
-    const p = g[0].attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), far = smooth(-9, -30, z); p.setY(i, y + far * (3 + 2.2 * Math.sin(x * 0.16 + 1) + 1.2 * Math.sin(x * 0.37)) + 0.08 * Math.sin(x * 1.3) * Math.cos(z * 1.1)); } g[0].computeVertexNormals();
-    g.push(ball(1.6, '#b9ccf2', WX, -0.9, -5.2, 1.8, 0.75, 1));                          // the snow bank the carolers stand on
-    for (const [x, z, s] of [[-9.6, -5, 1], [-11.5, -8, 1.4], [9.8, -6, 1.15], [12.2, -9, 1.5], [-15, -13, 1.6], [16, -14, 1.7], [-8.3, -11, 1.2], [8.4, -12, 1.3]]) g.push(...fir(x, -0.6 + smooth(-9, -30, z) * 3, z, s, x));
-    const m = mesh(g); m.castShadow = false; this.S.add(m);
-    const st = new Float32Array(240 * 3); for (let i = 0; i < 240; i++) st.set([rr(-34, 34), rr(6, 26), rr(-44, -40)], i * 3); const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(st, 3)); this.S.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: '#dfe8ff', size: 0.16, fog: false })));
-    const moon = new THREE.Mesh(new THREE.SphereGeometry(1.7, 28, 20), new THREE.MeshBasicMaterial({ color: '#fff3cf', fog: false })); moon.position.set(-12.5, 13.2, -36); this.S.add(moon);
-    // snowfall: only where there is no room (left, right and behind the house)
+  weather() {
+    outside(this.S);   // snowfall: only where there is no room (left, right and behind the house)
     const N = 900, a = new Float32Array(N * 3), b = new Float32Array(N); for (let i = 0; i < N; i++) { const k = i % 3; a.set(k === 0 ? [rr(-14, -7.2), rr(0, 12), rr(-6, 4)] : k === 1 ? [rr(7.2, 14), rr(0, 12), rr(-6, 4)] : [rr(-14, 14), rr(0, 12), rr(-16, -7.4)], i * 3); b[i] = Math.random(); }
     const sf = new THREE.BufferGeometry(); sf.setAttribute('position', new THREE.BufferAttribute(a, 3)); sf.setAttribute('s', new THREE.BufferAttribute(b, 1)); this.snowU = { t: { value: 0 }, px: { value: 600 } };
-    const sp = new THREE.Points(sf, new THREE.ShaderMaterial({ uniforms: this.snowU, transparent: true, depthWrite: false, vertexShader: 'attribute float s;uniform float t,px;void main(){vec3 p=position;p.y=mod(p.y-t*(.7+.6*s),12.)-.6;p.x+=.35*sin(t*.6+s*40.);vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=px*(.05+.06*s)/-m.z;}', fragmentShader: 'void main(){float d=length(gl_PointCoord*2.-1.);gl_FragColor=vec4(.92,.96,1.,.85*smoothstep(1.,.3,d));}' })); sp.frustumCulled = false; this.S.add(sp);
   }
   props() {
-    const g = [], c = '#7a4a2e';
-    // bed along the left wall
-    g.push(box(0.16, 1.5, 1.95, c, -6.4, 0.75, 1.65, 0.05), box(0.14, 0.85, 1.95, c, -3.4, 0.42, 1.65, 0.05), box(2.95, 0.34, 1.8, '#8a5636', -4.9, 0.34, 1.65, 0.04), box(2.85, 0.3, 1.7, '#f4efe6', -4.9, 0.62, 1.65, 0.1), box(0.75, 0.24, 1.15, '#ffffff', -5.85, 0.86, 1.65, 0.11));
-    this.S.add(mesh(g));
-    const q = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) q.push(box(0.49, 0.13, 0.48, ['#c8433f', '#f2e3c8', '#3f7d6b', '#e2a33d'][(i + j * 3) % 4], -4.98 + i * 0.47, 0.83, 0.94 + j * 0.47, 0.05)); this.quilt = mesh(q); this.S.add(this.quilt);
-    const lump = this.quilt.geometry.clone(), lp = lump.attributes.position; for (let i = 0; i < lp.count; i++) { const x = lp.getX(i), z = (lp.getZ(i) - 1.65) / 0.46; lp.setY(i, lp.getY(i) + 0.5 * Math.exp(-z * z) * (1 - 0.35 * smooth(-4.4, -3.5, x)) + 0.05); } lump.computeVertexNormals(); this.quiltL = new THREE.Mesh(lump, MAT.soft); this.quiltL.castShadow = this.quiltL.receiveShadow = true; this.S.add(this.quiltL);
-    const f = []; // nightstand, lamp, clock, rug, log pile, stockings
-    f.push(box(0.8, 0.75, 0.7, c, -6.0, 0.38, 0.05, 0.05), cyl(0.05, 0.12, 0.4, '#c9a24a', -6.05, 0.95, -0.05), box(0.34, 0.2, 0.16, '#d8483f', -5.8, 0.86, 0.25, 0.05));
-    f.push(tint(put(new THREE.CylinderGeometry(1.75, 1.75, 0.03, 40), 0.9, 0.015, 0.75, 0, 0, 0, 1.45, 1, 1), '#a83a3f'), tint(put(new THREE.CylinderGeometry(1.5, 1.5, 0.035, 40), 0.9, 0.018, 0.75, 0, 0, 0, 1.45, 1, 1), '#e7cf9e'), tint(put(new THREE.CylinderGeometry(1.3, 1.3, 0.04, 40), 0.9, 0.021, 0.75, 0, 0, 0, 1.45, 1, 1), '#35685c'));
-    for (const [x, y] of [[2.6, 0.13], [2.88, 0.13], [3.16, 0.13], [2.74, 0.36], [3.02, 0.36], [2.88, 0.59]]) f.push(cyl(0.13, 0.13, 0.75, '#6e4529', x, y, -2.98, Math.PI / 2), cyl(0.1, 0.1, 0.77, '#d9ab74', x, y, -2.98, Math.PI / 2));
-    [['#c8433f', -0.15], ['#3f7d6b', 0.5], ['#e2a33d', 1.3], ['#5a78b8', 1.95]].forEach(([k, x]) => f.push(cyl(0.1, 0.09, 0.34, k, x, 1.78, -2.28), ball(0.11, k, x + 0.06, 1.6, -2.26, 1.35, 0.85, 0.9), cyl(0.115, 0.115, 0.09, '#fff7ee', x, 1.93, -2.28)));
-    this.S.add(mesh(f));
-    const shade = mesh([cone(0.32, 0.36, '#ffdf9e', -6.05, 1.28, -0.05)], MAT.glow, false); this.S.add(shade);
-    // Christmas tree (small and innocent, for now)
-    this.tree = new THREE.Group(); this.tree.position.set(4.8, 0, -2.45); this.treeG = 0; this.treeV = 0; this.S.add(mesh([cyl(0.36, 0.28, 0.42, '#b5533c', 4.8, 0.21, -2.45)])); const t = [cyl(0.09, 0.12, 0.5, '#5d3a28', 0, 0.55, 0)];
-    for (let i = 0; i < 5; i++) t.push(tier(0.92 - i * 0.16, 0.82, 0.92 + i * 0.33, '#143d2a', '#3f8a50', i * 2.3)); { const h = []; for (let i = 0; i <= 90; i++) { const k = i / 90, a = k * TAU * 4.2, r = 0.8 * (1 - k * 0.86); h.push(new V3(Math.cos(a) * r, 0.68 + k * 1.62, Math.sin(a) * r)); } const tb = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(h), 180, 0.022, 5); tb.deleteAttribute('uv'); t.push(tint(tb, '#f1cc62')); } this.tree.add(mesh(t)); { const o = []; for (let i = 0; i < 20; i++) { const a = i * 2.4 + 1, k = (i + 0.5) / 20, r = 0.84 * (1 - k * 0.8); o.push(ball(0.075, ['#d4353c', '#f0c040', '#3f7fd0', '#e8e8f2'][i % 4], Math.cos(a) * r, 0.62 + k * 1.45, Math.sin(a) * r)); } this.tree.add(mesh(o, MAT.gloss)); }
-    this.star = mesh([ball(0.15, '#ffd86b', 0, 0, 0, 1, 1.2, 0.6)], MAT.glow, false); this.star.position.y = 2.5; this.tree.add(this.star); const b = []; for (let i = 0; i < 16; i++) { const a = i * 2.4, k = i / 16, r = 0.76 * (1 - k * 0.78); b.push(ball(0.055, ['#ff6b5a', '#ffd86b', '#7fd0ff', '#8ff0a0'][i % 4], Math.cos(a) * r, 0.75 + k * 1.45, Math.sin(a) * r)); } this.tree.add(mesh(b, MAT.glow, false)); this.S.add(this.tree);
-    // carrot basket by the door
-    const bk = [cyl(0.36, 0.28, 0.4, '#b98a4e', 5.95, 0.2, 2.9, 0, 0, 0, 20), ring(0.36, 0.045, '#a0723a', 5.95, 0.4, 2.9, Math.PI / 2, 0, 0), ring(0.31, 0.03, '#a0723a', 5.95, 0.2, 2.9, Math.PI / 2, 0, 0)];
-    for (let i = 0; i < 8; i++) { const a = i * 2.4, q = 0.05 + 0.022 * i; bk.push(cone(0.07, 0.36, '#ff8a2b', 5.95 + Math.cos(a) * q, 0.42, 2.9 + Math.sin(a) * q, Math.PI + 0.25 * Math.sin(a), 0, 0.3 * Math.cos(a), 9), cone(0.055, 0.17, '#4fae4a', 5.95 + Math.cos(a) * q * 1.3, 0.62, 2.9 + Math.sin(a) * q * 1.3, 0.3 * Math.sin(a), 0, -0.3 * Math.cos(a), 6)); }
-    this.S.add(mesh(bk));
-    // calendar
-    const cv = document.createElement('canvas'); cv.width = 384; cv.height = 448; const x = cv.getContext('2d'); x.fillStyle = '#fffaf0'; x.fillRect(0, 0, 384, 448); x.fillStyle = '#c8333a'; x.fillRect(0, 0, 384, 112); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '700 62px Quicksand,system-ui,sans-serif'; x.fillText('DECEMBER', 192, 78); x.fillStyle = '#2a2430'; x.font = '700 250px Quicksand,system-ui,sans-serif'; x.fillText('24', 192, 350); x.font = '600 40px Quicksand,system-ui,sans-serif'; x.fillStyle = '#8a7d78'; x.fillText('Christmas Eve', 192, 418);
-    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; const cal = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.91), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.9 })); cal.position.copy(CAL); this.page = cal.clone(); this.page.geometry = cal.geometry.clone().translate(0, -0.455, 0); this.page.position.set(CAL.x, CAL.y + 0.455, CAL.z + 0.012); this.tearT = -1; this.S.add(cal, this.page, mesh([box(0.86, 1.0, 0.04, '#7a4a2e', CAL.x, CAL.y, CAL.z - 0.03)]));
+    const S = this.S; furniture(S); this.quilt = quilt(false); this.quiltL = quilt(true); S.add(this.quilt, this.quiltL); rug(S); mantel(S); pictures(S);
+    const T = tree(S); this.tree = T.tree; this.star = T.star; this.treeG = this.treeV = 0;      // small and innocent, for now
+    const tx = new THREE.CanvasTexture(calendarPage()); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; const cal = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.91), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.9 })); cal.position.copy(CAL); this.page = cal.clone(); this.page.geometry = cal.geometry.clone().translate(0, -0.455, 0); this.page.position.set(CAL.x, CAL.y + 0.455, CAL.z + 0.012); this.tearT = -1; S.add(cal, this.page, mesh(calendarFrame()));
     // fire
-    dress(this.S, FX, WX); this.cur = [curtain(this.S, WX - 1.62, 1), curtain(this.S, WX + 1.62, -1)]; this.flame = new Flames(this.S, FX, -2.9);
+    this.cur = [curtain(S, WX - 1.62, 1), curtain(S, WX + 1.62, -1)]; this.flame = new Flames(this.S, FX, -2.9);
     this.gFire = glow('#ff8a3c', 4.6, FX, 0.8, -2.2, 0.4); this.gLamp = glow('#ffcf8a', 2.6, -6.0, 1.25, 0.05, 0.5); this.gStar = glow('#ffe08a', 1.3, 4.8, 2.5, -2.2, 0.55); this.S.add(this.gFire, this.gLamp, this.gStar);
     const sag = (x0, x1, y, z, n, d) => ({ n, at: k => { const q = k * Math.round((x1 - x0) / 2.1); return [lerp(x0, x1, k), y - d * Math.abs(Math.sin(q * Math.PI)), z]; } });
     this.bulbs = new Bulbs(this.S, [sag(-6.4, -0.12, 4.22, BACK + 0.2, 22, 0.24), sag(1.92, 6.4, 4.22, BACK + 0.2, 16, 0.24), sag(-7.1, 7.1, 4.5, -3.2, 40, 0.1)]);
-    this.flames = []; const F = []; 
-    this.fireLogs = mesh([cyl(0.1, 0.1, 1.05, '#5d3a26', FX, 0.17, -2.72, 0, 0, Math.PI / 2), cyl(0.1, 0.1, 1.0, '#6e4529', FX, 0.18, -2.98, 0, 0.12, Math.PI / 2), cyl(0.1, 0.1, 0.9, '#5d3a26', FX, 0.34, -2.85, 0, -0.15, Math.PI / 2)]); this.S.add(this.fireLogs);
-    this.ember = mesh([ball(0.5, '#ff5a1a', FX, 0.12, -2.85, 1.1, 0.12, 0.5)], MAT.glow.clone(), false); this.S.add(this.ember);
+    S.add(mesh(fireLogs())); this.ember = mesh(embers(), MAT.glow.clone(), false); S.add(this.ember);
+    this.pools = new Contact(S, [[-4.9, 0.004, 1.65, 4.6, 3.4], [-6.0, 0.004, 0.1, 1.7, 1.6], [4.8, 0.004, -2.4, 2.6, 2.4], [2.88, 0.004, -2.9, 1.8, 1.7], [5.95, 0.004, 2.9, 1.5, 1.4], [FX, 0.004, -2.2, 4.4, 1.5], [-2.72, 0.004, 1.32, 1.4, 1.0], [0, 0.003, -3.35, 15, 1.0], [-6.45, 0.003, 0, 1.0, 9], [6.45, 0.003, 0, 1.0, 9]], 48);
     // clickable areas
     this.hits = []; const hit = (id, w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial()); m.position.set(x, y, z); m.visible = false; m.userData.id = id; m.updateMatrixWorld(); this.hits.push(m); }; hit('window', 3.2, 2.7, 0.8, WX, 2.35, -3.4); hit('fire', 3.2, 4.4, 1.3, FX, 2.2, -2.9); hit('tree', 1.9, 3.2, 1.6, 4.8, 1.6, -2.4); hit('door', 0.5, 2.9, 1.9, 6.6, 1.4, 0.9); hit('basket', 1.1, 1, 1.1, 5.95, 0.45, 2.9); hit('roof', 14, 2.6, 0.6, 0, 6, -4.6);
   }
@@ -180,7 +111,7 @@ export class View {
     this.flame.u.t.value = T; this.flame.u.p.value = this.fs; this.gFire.material.opacity = this.fs * (0.36 + 0.03 * Math.sin(T * 5.3)); this.bulbs.update(T, sim.rush);
     this.cur.forEach((c, i) => { const s = i ? -1 : 1, w = this.sashA / 1.95; c.rotation.y = s * w * (0.35 + 0.12 * Math.sin(T * 3 + i)); c.position.z = BACK + 0.2 + w * (0.16 + 0.05 * Math.sin(T * 3.7 + i)); });
     if (this.tearT >= 0) { const k = this.tearT += dt, p = this.page, r = cl(k / 0.45, 0, 1), f = Math.max(0, k - 0.4); p.visible = k < 2.2; p.rotation.set(-1.5 * r * r, 0, f * 1.6); p.position.set(CAL.x + f * 0.5 * Math.sin(k * 5), CAL.y + 0.455 - f * f * 1.6 - 0.05 * r, CAL.z + 0.02 + r * 0.25 + f * 0.3); } else { this.page.visible = true; this.page.rotation.set(0, 0, 0); this.page.position.set(CAL.x, CAL.y + 0.455, CAL.z + 0.012); }
-    this.fireL.intensity = 2 + this.fs * (24 + 2.5 * Math.sin(T * 7.1) + 2 * Math.sin(T * 11.7)); this.ember.material.color.setScalar(0.12 + 0.9 * this.fs);
+    this.fireL.intensity = 2 + this.fs * (15 + 1.6 * Math.sin(T * 7.1) + 1.3 * Math.sin(T * 11.7)); this.ember.material.color.setScalar(0.12 + 0.9 * this.fs);
     if (this.fs > 0.1 && Math.random() < dt * 5) fx.add(FX + rr(-0.4, 0.4), 0.7, -2.6, rr(-0.2, 0.2), rr(0.8, 1.6), rr(0, 0.4), rr(0.6, 1.2), '#ffb84a', 0.07, 1);
     if (this.fs > 0.1 && Math.random() < dt * 4) fx.add(FX, 7.25, -4.7, rr(0, 0.5), rr(0.6, 1), 0, 2.6, '#8e93ab', 0.9, 0, { alpha: 0.5 });
     // a Santa going down: sky -> stack -> the lump in the chimney breast
@@ -226,7 +157,7 @@ export class View {
       if (run) d.legs.forEach((l, n) => { l.rotation.x = Math.sin(T * 16 + n * 1.7 + i) * 0.8; }); else if (d.mode === 'eat') d.legs.forEach(l => { l.rotation.x = -0.16; });
     });
     // log being thrown in
-    if (this.kick) { if (!this.logM) { this.logM = mesh([cyl(0.11, 0.11, 0.7, '#6e4529', 0, 0, 0, 0, 0, Math.PI / 2)]); this.S.add(this.logM); } const k = (this.kick.t += dt) / 0.32; this.logM.visible = k < 1; this.logM.position.set(lerp(this.me.pos.x, FX, k), 0.9 + Math.sin(k * Math.PI) * 0.7 - k * 0.6, lerp(this.me.pos.z - 0.3, -2.8, k)); this.logM.rotation.z = k * 8; if (k >= 1) this.kick = null; }
+    if (this.kick) { if (!this.logM) { this.logM = mesh([logGeo(0.11, 0.7, 9).rotateZ(Math.PI / 2)]); this.S.add(this.logM); } const k = (this.kick.t += dt) / 0.32; this.logM.visible = k < 1; this.logM.position.set(lerp(this.me.pos.x, FX, k), 0.9 + Math.sin(k * Math.PI) * 0.7 - k * 0.6, lerp(this.me.pos.z - 0.3, -2.8, k)); this.logM.rotation.z = k * 8; if (k >= 1) this.kick = null; }
     // the sleepwalker
     const p = sim.player, m = this.me; if (p.inBed) { this.rise = 0; m.root.quaternion.copy(BEDQ); m.root.position.set(-4.4, 1.02, 1.65); m.pos.copy(m.root.position); this.meFace = 0; }
     else {
@@ -240,6 +171,10 @@ export class View {
     this.quilt.visible = !p.inBed; this.quiltL.visible = p.inBed; m.legL.visible = m.legR.visible = !p.inBed; if (p.inBed && lost) { m.root.rotation.set(0, 0.35, 0); m.root.position.set(-5.35, 0.62, 1.6); m.pos.copy(m.root.position); m.head.rotation.set(0, 0, 0); }
     m.eyesOpen.visible = lost; m.eyesShut.visible = !lost; const br = 0.5 + 0.5 * Math.sin(T * 2.2); m.mouth.scale.set(lost ? 0.9 : 0.35 + br * 0.25, lost ? 0.9 : 0.3 + br * 0.4, 1);
     m.cap.forEach((c, i) => { c.rotation.x = -0.55 + Math.sin(T * 2.1 - i * 0.7) * 0.08 - Math.hypot(p.vx, p.vz) * 0.05; c.rotation.z = Math.sin(T * 1.7 - i) * 0.1; });
+    const C = this.pools, fy = (x, z) => ((x - FX) / 2.56) ** 2 + ((z - 0.75) / 1.77) ** 2 < 1 ? 0.045 : 0.006; C.begin(); if (!p.inBed) C.add(m.pos.x, fy(m.pos.x, m.pos.z), m.pos.z, 1.15, 1.0);   // shade under everyone's feet, on the boards or on the rug
+    for (const r of this.san) if (r.root.visible && r.root.position.y < 1) C.add(r.root.position.x, fy(r.root.position.x, r.root.position.z), r.root.position.z, 1.45, 1.3); for (const q of this.gf) if (q.root.visible && q.root.position.y < 0.6) { const P = q.root.position; C.add(P.x, fy(P.x, P.z), P.z, 1.25 - P.y, 1.25 - P.y); } C.end();
+    const wink = (r, i) => { const b = !lost && (T + i * 1.37) % (3.1 + i % 3) < 0.13; r.eyesShut.visible = b; r.eyesOpen.visible = !b; }; this.car.forEach(wink); this.san.forEach(wink);
+    for (const d of this.dr) for (const l of d.legs) l.knee.rotation.x = Math.max(0, -l.rotation.x) * 1.15 + Math.max(0, l.rotation.x) * 0.25;
     if (playing && Math.random() < dt * 0.6) this.zzz = true;
     // camera
     this.shake = Math.max(0, this.shake - dt * 0.9); const H = this.home, c = this.cam, foc = this.focus; this.camK = cl(this.camK + (foc ? dt / foc.d : -dt / 0.8), 0, 1); const k = smooth(0, 1, this.camK);
@@ -257,5 +192,5 @@ export class View {
   tear() { this.tearT = 0; }
   intro() { this.focus = { d: 1, p: new V3(-3.6, 2.55, 6.6), t: new V3(-4.75, 1.05, 1.5) }; this.camK = 1; }
   lookAtCalendar(now) { this.focus = { d: now ? 0.001 : 1.2, p: new V3(CAL.x + 0.05, CAL.y + 0.08, CAL.z + 3.1), t: new V3(CAL.x, CAL.y - 0.42, CAL.z) }; if (now) this.camK = 1; }
-  render() { const M = this.R.shadowMap; if (this.ad.lazy) { M.autoUpdate = false; this.fr = (this.fr || 0) + 1; if (this.fr % 3 === 0) M.needsUpdate = true; } this.R.render(this.S, this.cam); }
+  render() { const M = this.R.shadowMap; const every = this.ad.lazy ? 3 : this.ad.s ? 2 : 1; M.autoUpdate = every === 1; this.fr = (this.fr || 0) + 1; if (this.fr % every === 0) M.needsUpdate = true; this.R.render(this.S, this.cam); }
 }

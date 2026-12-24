@@ -6,6 +6,7 @@ import { Audio } from './audio.js';
 const audio = new Audio(), ui = new UI(document.getElementById('ui')), DBG = /[?&]debug\b/.test(location.search);
 let sim = new Sim(), view, mode = 'menu', endT = 0, nights = 0, quick = false, acc = 0, last = 0; const keys = new Set(); let actQ = false;
 try { await Promise.race([Promise.all([document.fonts.load('700 40px Quicksand'), document.fonts.load('700 40px Xmas')]), new Promise(r => setTimeout(r, 1500))]); } catch (e) { }
+await Promise.race([new Promise(r => requestAnimationFrame(() => setTimeout(r))), new Promise(r => setTimeout(r, 250))]);   // let the loading line appear: sculpting everybody takes a moment
 try { view = new View(document.getElementById('c')); }
 catch (e) { console.error(e); document.getElementById('nogl').hidden = false; throw e; }
 
