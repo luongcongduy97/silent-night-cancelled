@@ -1,4 +1,4 @@
-// Pictures for the itch page, taken from the real game: press/cover.png (630x500) and press/shot-*.png. Usage: node tools/press.mjs
+// Pictures for the itch page, taken from the real game: press/cover.png (630x500) and press/shot-*.jpg (full size, well under 3 MB each). Usage: node tools/press.mjs
 import { createRequire } from 'node:module'; import { mkdirSync } from 'node:fs'; import { resolve } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright'), url = 'file://' + resolve('dist/index.html') + '?debug'; mkdirSync('press', { recursive: true });
 const b = await chromium.launch();
@@ -18,6 +18,6 @@ const S = {
     await p.addStyleTag({ content: '#hud,#marks,#floats,#cap,#wake{display:none!important}#cv{position:fixed;left:0;right:0;bottom:0;padding:60px 0 14px;text-align:center;font:700 74px/.86 Xmas,cursive;color:#fff3d6;text-shadow:0 4px 0 #8d2f2f,0 6px 18px #000c;background:linear-gradient(0deg,#0a1024 18%,#0a1024cc 55%,#0a102400);z-index:9}#cv em{display:block;font-style:normal;font-size:.62em;margin-top:8px;color:#ff7c6b;text-shadow:0 3px 12px #000;transform:rotate(-3deg)}' });
     await p.evaluate(() => { const v = __sn.view, H = v.home; H.p.set(0.1, 11.4, 19.4); H.t.set(0.1, 2.0, -0.7); const d = document.createElement('div'); d.id = 'cv'; d.innerHTML = 'Silent Night<em>(cancelled)</em>'; document.body.append(d); }); await p.waitForTimeout(700); return p; },
 };
-const only = process.argv[2], todo = Object.entries(S).filter(([k]) => !only || only.split(',').includes(k)); const work = async () => { for (let q; (q = todo.shift());) { const [k, f] = q, p = await f(); await p.screenshot({ path: `press/${k}.png`, timeout: 90000 }); console.log('press/' + k + '.png'); await p.context().close(); } };
+const only = process.argv[2], todo = Object.entries(S).filter(([k]) => !only || only.split(',').includes(k)); const work = async () => { for (let q; (q = todo.shift());) { const [k, f] = q, p = await f(); const file = `press/${k}.${k === 'cover' ? 'png' : 'jpg'}`; await p.screenshot({ path: file, timeout: 90000, ...(k === 'cover' ? {} : { type: 'jpeg', quality: 95 }) }); console.log(file); await p.context().close(); } };
 await Promise.all([work(), work()]);   // two at a time: without a graphics card every page needs about two cores
 await b.close();
