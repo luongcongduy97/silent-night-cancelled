@@ -9,6 +9,8 @@ export const CLOCK = () => {
   window.clearTimeout = i => { const k = T.findIndex(q => q.id === i); if (k >= 0) T.splice(k, 1); else ct(i); };
   const seen = new WeakSet();
   const css = ms => { for (const a of document.getAnimations()) { if (!seen.has(a)) { seen.add(a); a.pause(); a.currentTime = a.currentTime || 0; continue; } const end = a.effect.getComputedTiming().endTime, t = (+a.currentTime || 0) + ms; if (t >= end) a.finish(); else a.currentTime = t; } };
-  window.__clock = { seed: n => { s = n | 0; }, engage() { now = real(); on = true; for (const f of wait) Q.push([++id, f]); wait.clear(); }, get now() { return now; },
+  window.__clock = { seed: n => { s = n | 0; }, engage() { if (on) return; now = 1000; on = true; for (const f of wait) Q.push([++id, f]); wait.clear(); }, get now() { return now; },
+    // the game hands over its test hooks before its first frame: from there on every run is the same run, so a shot can be recorded in parts
     tick(ms) { now += ms; const D = T.filter(q => q.at <= now); T = T.filter(q => q.at > now); D.forEach(q => q.f()); const L = Q; Q = []; L.forEach(q => q[1](now)); css(ms); } };
+  let sn; Object.defineProperty(window, '__sn', { get: () => sn, set: v => { sn = v; window.__clock.engage(); } });
 };

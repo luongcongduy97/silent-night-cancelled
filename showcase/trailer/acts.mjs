@@ -2,7 +2,8 @@
 // Room: x -6.5..6.5, z -3.4..3.4, camera in front (+z). window x -3.6 · chimney x 0.9 · tree x 4.8 · door x 6.5, z 0.9
 export const STAGE = () => {
   const G = window.__sn, V = G.view, UI = G.ui; V.ad.tick = () => { }; V.release = () => { }; V.calm = 0.75;
-  const st = document.createElement('style'); st.textContent = '#cap,#skip,#pauseB,#tag,nav,.glimpse{display:none!important}body:not(.hud) #hud,body:not(.marks) #marks{visibility:hidden!important}'; document.head.appendChild(st);
+  G.audio.unlock = () => { };      // the game's own sound runs on real time and draws random numbers: muted, every run is the same run
+  const st = document.createElement('style'); st.textContent = '#cap,#skip,#pauseB,#tag,nav,.glimpse{display:none!important}#lost{zoom:1.7}body:not(.hud) #hud,body:not(.marks) #marks{visibility:hidden!important}'; document.head.appendChild(st);
   const S = window.__S = {
     get s() { return G.sim; }, G, V,
     sm: u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); }, mix: (a, b, k) => a.map((v, i) => v + (b[i] - v) * k),

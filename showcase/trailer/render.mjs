@@ -7,5 +7,5 @@ const n = Math.round(total * FPS), have = readdirSync(join(here, 'titles')).filt
 const list = join(here, 'clips/list.txt'); writeFileSync(list, SEGMENTS.map(s => `file '${s.id}.mp4'`).join('\n'));
 ff('-f', 'concat', '-safe', '0', '-i', list, '-framerate', FPS, '-i', join(here, 'titles/%05d.png'), '-i', join(here, 'music.wav'), '-filter_complex',      // blended in RGB, so the reds of the letters stay red; the clips come from JPEGs (BT.601), the film is BT.709
   `[0:v]setpts=N/${FPS}/TB,scale=in_color_matrix=bt601:in_range=tv,format=gbrp[a];[1:v]format=gbrap[b];[a][b]overlay=format=gbrp:shortest=1,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[v];[2:a]loudnorm=I=-14:TP=-1.2:LRA=11,aresample=48000[s]`,
-  '-map', '[v]', '-map', '[s]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-profile:v', 'high', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-c:a', 'aac', '-b:a', '256k', '-t', total, '-movflags', '+faststart', out);
+  '-map', '[v]', '-map', '[s]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-maxrate', '14M', '-bufsize', '28M', '-profile:v', 'high', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-c:a', 'aac', '-b:a', '256k', '-t', total, '-movflags', '+faststart', out);
 console.log(out, total.toFixed(2) + ' s');

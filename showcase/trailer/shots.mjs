@@ -18,7 +18,7 @@ export const SEGMENTS = [
   { id: 'C12', dur: b(4), tin: 'candy', text: [[0.0, b(2), 'loud', '5:00 AM', 960, 150], [b(2), b(4), 'loud', 'EVERYBODY IS HERE', 960, 150]] },
   { id: 'M1', dur: b(1) }, { id: 'M2', dur: b(1) }, { id: 'M3', dur: b(1) }, { id: 'M4', dur: b(1), text: [[0.05, b(1), 'loud', 'SHHH!', 480, 300]] },
   { id: 'C14', dur: b(3) },
-  { id: 'C15', dur: b(4), text: [[0.1, 2.5, 'loud', 'FINALLY. CHRISTMAS!', 960, 170], [3.1, b(4), 'loud', '...STILL THE 24TH?!', 960, 170]] },
+  { id: 'C15', dur: b(4), text: [[0.1, 2.5, 'loud', 'FINALLY. CHRISTMAS!', 960, 940], [3.1, b(4), 'loud', '...STILL THE 24TH?!', 960, 940]] },
   { id: 'C16', dur: b(3), tin: 'iris', text: [[0.2, b(3), 'calm', 'Three nights. Two endings.', 960, 150], [b(1.5), b(3), 'calm', "Why won't Christmas come?", 960, 960]] },
   { id: 'T99', dur: b(5), tin: 'candy', text: [[0.0, b(5), 'title', 'Silent Night', 960, 400], [b(1), b(5), 'stamp', '(cancelled)', 1010, 630], [b(2), b(5), 'pill', 'Play it in your browser', 960, 850], [b(2.5), b(5), 'sub', 'Christmas Jam 2026', 960, 970]] },
 ];

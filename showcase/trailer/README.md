@@ -27,7 +27,7 @@ node titles.mjs
 node render.mjs --out trailer.mp4
 ```
 
-Record or replace single shots with `--only C08,M3`, then run `render.mjs` again. `node titles.mjs --sheet` shows all the words in one picture. `clips/`, `titles/`, `music.wav` and the video itself are left out of git.
+Record or replace single shots with `--only C08,M3` (`--split 4` records each of them in four parts at once), redraw single captions with `node titles.mjs --only C15`, then run `render.mjs` again. `node titles.mjs --sheet` shows all the words in one picture. `clips/`, `titles/`, `music.wav` and the video itself are left out of git.
 
 A fresh browser profile is used, so your own save is never touched. The third night and its ending are not shown.
 

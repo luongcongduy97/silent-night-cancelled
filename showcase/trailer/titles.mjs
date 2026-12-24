@@ -1,6 +1,7 @@
 // Everything drawn over the game: words, the candy-cane and iris wipes, and the opening thumbnail. One canvas, one function of time, one transparent PNG per frame.
 //   node titles.mjs --thumb            thumbnail.png (1920x1080) and thumbnail.jpg (1280x720)
-//   node titles.mjs [--sheet]          titles/%05d.png for the whole trailer, or one small frame per segment
+//   node titles.mjs [--only C15]       titles/%05d.png for the whole trailer, or for these segments again
+//   node titles.mjs --sheet            titles.jpg: all the words in one picture
 import { createRequire } from 'node:module'; import { execFileSync } from 'node:child_process'; import { existsSync, linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { dirname, join, resolve } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { SEGMENTS, timeline, FPS } from './shots.mjs';
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '../..'), { chromium } = createRequire(join(root, 'package.json'))('playwright'), b64 = f => readFileSync(f).toString('base64'), fs = join(root, 'node_modules');
@@ -46,7 +47,8 @@ else if (process.argv.includes('--sheet')) {   // two moments of every segment, 
   const p = await open(), T = SEGMENTS.flatMap((s, i) => [.3, .82].map(k => starts[i] + s.dur * k)); const s = await p.evaluate(T => { const o = document.createElement('canvas'); o.width = 1920; o.height = Math.ceil(T.length / 7) * 154; const q = o.getContext('2d'); q.fillStyle = '#5b6a78'; q.fillRect(0, 0, 1920, o.height); T.forEach((t, i) => { draw(t); q.drawImage(document.querySelector('canvas'), i % 7 * 274, Math.floor(i / 7) * 154, 272, 152); }); return o.toDataURL('image/jpeg', .85); }, T); writeFileSync(join(here, 'titles.jpg'), Buffer.from(s.split(',')[1], 'base64'));
 }
 else {
-  const d = join(here, 'titles'); rmSync(d, { recursive: true, force: true }); mkdirSync(d); const n = Math.round(total * FPS), blank = join(d, 'blank.png'); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=black@0:s=1920x1080,format=rgba', '-frames:v', '1', blank]); let i = 0, k = 0;
-  const work = async () => { const p = await open(); for (let j; (j = i++) < n;) { const s = await p.evaluate(t => png(t), j / FPS), f = join(d, String(j).padStart(5, '0') + '.png'); if (s) { writeFileSync(f, Buffer.from(s, 'base64')); k++; } else linkSync(blank, f); } }; const t0 = Date.now(); await Promise.all([1, 2, 3, 4].map(work)); console.log(n, 'frames,', k, 'drawn,', Math.round((Date.now() - t0) / 1000) + ' s');
+  const d = join(here, 'titles'), o = process.argv.indexOf('--only'), only = o > 0 && process.argv[o + 1].split(','), n = Math.round(total * FPS); if (!only) rmSync(d, { recursive: true, force: true }); mkdirSync(d, { recursive: true });
+  const todo = Array.from({ length: n }, (_, j) => j).filter(j => !only || SEGMENTS.some((s, i) => only.includes(s.id) && j >= Math.round(starts[i] * FPS) && j < Math.round((starts[i] + s.dur) * FPS))), blank = join(d, 'blank.png'); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=black@0:s=1920x1080,format=rgba', '-frames:v', '1', blank]); let i = 0, k = 0;
+  const work = async () => { const p = await open(); for (let j; (j = todo[i++]) != null;) { const s = await p.evaluate(t => png(t), j / FPS), f = join(d, String(j).padStart(5, '0') + '.png'); rmSync(f, { force: true }); if (s) { writeFileSync(f, Buffer.from(s, 'base64')); k++; } else linkSync(blank, f); } }; const t0 = Date.now(); await Promise.all([1, 2, 3, 4].map(work)); console.log(todo.length, 'frames,', k, 'drawn,', Math.round((Date.now() - t0) / 1000) + ' s');
 }
 await b.close();
