@@ -112,7 +112,7 @@ export class Sim {
     }
     else if (id === 'basket') { h.kind = 'carrot'; h.n = 1; this.emit('carrot'); this.seen.roof = 2; }
     else if (id === 'door') {
-      if (h.kind === 'gift') { for (const q of this.gifts) if (q.st === 'held') { q.st = 'out'; q.t = 0; } this.emit('throw', { n: h.n }); this.seen.gift = 2; }
+      if (h.kind === 'gift') { const colors = h.ids.map(i => this.gifts.find(q => q.id === i).c); for (const q of this.gifts) if (q.st === 'held') { q.st = 'out'; q.t = 0; } this.emit('throw', { n: h.n, colors }); this.seen.gift = 2; }
       else { const D = this.deer; this.emit('feed', { n: D.st === 'stomp' ? D.n : 0 }); if (D.st === 'stomp') { D.st = 'lured'; D.t = 6; } }
       h.kind = null; h.n = 0; h.ids = [];
     }
@@ -225,7 +225,7 @@ export class Sim {
   get giftsIn() { let n = 0; for (const g of this.gifts) if (g.st === 'in' || g.st === 'pop') n++; return n; }
 
   // ---- 3. presents that multiply ----
-  addGift(x, z, fx, fz) { this.gifts.push({ id: this.nextId++, st: 'pop', t: 0, fx, fz, x: clamp(x, -5.9, 5.9), z: clamp(z, -1.5, 2.7), life: this.rr(8.5, 11) - 2 * this.k, c: Math.floor(this.R() * 5) }); }
+  addGift(x, z, fx, fz, c) { this.gifts.push({ id: this.nextId++, st: 'pop', t: 0, fx, fz, x: clamp(x, -5.9, 5.9), z: clamp(z, -1.5, 2.7), life: this.rr(8.5, 11) - 2 * this.k, c: c ?? Math.floor(this.R() * 5) }); }
   stepGifts(dt) {
     this.giftT -= dt * (this.tt / Math.max(1e-6, this.t));
     if (this.giftT <= 0) {
@@ -238,7 +238,7 @@ export class Sim {
       else if (g.st === 'out' && g.t > 1) this.gifts.splice(i, 1);
       else if (g.st === 'in' && g.t > g.life) {
         g.t = 0; g.life = this.rr(8.5, 11) - 2 * this.k;
-        if (this.gifts.length < MAX_GIFTS) { for (let q = 0; q < 6; q++) { const a = this.rr(0, 6.28), x = g.x + Math.cos(a) * 1.15, z = g.z + Math.sin(a) * 1.15; if (q === 5 || (x > -5.9 && x < 5.9 && z > -1.5 && z < 2.7 && !BOXES.some(b => inside(b, x, z, 0.35)))) { this.addGift(x, z, g.x, g.z); break; } } this.bump(1.2 * TUNE.scare, 'gift'); this.emit('split', { x: g.x, z: g.z }); }
+        if (this.gifts.length < MAX_GIFTS) { for (let q = 0; q < 6; q++) { const a = this.rr(0, 6.28), x = g.x + Math.cos(a) * 1.15, z = g.z + Math.sin(a) * 1.15; if (q === 5 || (x > -5.9 && x < 5.9 && z > -1.5 && z < 2.7 && !BOXES.some(b => inside(b, x, z, 0.35)))) { this.addGift(x, z, g.x, g.z, g.c); break; } } this.bump(1.2 * TUNE.scare, 'gift'); this.emit('split', { x: g.x, z: g.z }); }
       }
     }
   }

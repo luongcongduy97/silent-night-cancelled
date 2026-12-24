@@ -37,7 +37,12 @@ export function santa(i) {
   const red = '#d4232b', w = '#fff7ee', r = person({ skin: SKIN[(i * 3) % SKIN.length], nose: '#e27a62', coat: red, legs: red, glove: '#2f6b3c', cuff: w, wide: 1.28,
     torso: () => [ring(0.4, 0.055, '#2a1b16', 0, 0.2, 0, Math.PI / 2, 0, 0, TAU, 1.02, 0.9, 1), box(0.15, 0.13, 0.05, '#f0c040', 0, 0.2, 0.4, 0.02), ring(0.33, 0.06, w, 0, 0.02, 0, Math.PI / 2, 0, 0, TAU, 1.1, 0.95, 1), ball(0.05, w, 0, 0.42, 0.31)],
     head: () => [ball(0.27, w, 0, 0.02, 0.12, 1.05, 0.9, 0.75), ball(0.16, w, 0, -0.14, 0.18, 1, 1.1, 0.7), ball(0.09, w, -0.09, 0.1, 0.29, 1.3, 0.6, 0.7), ball(0.09, w, 0.09, 0.1, 0.29, 1.3, 0.6, 0.7), ring(0.29, 0.075, w, 0, 0.35, 0, Math.PI / 2, 0, 0), cone(0.29, 0.5, red, 0.02, 0.6, -0.03, -0.15, 0, -0.18), ball(0.085, w, 0.12, 0.83, -0.08)] });
-  r.mouth.position.set(0, 0.03, 0.345); r.mouth.scale.setScalar(0.8); return r;
+  r.mouth.position.set(0, 0.03, 0.345); r.mouth.scale.setScalar(0.8);
+  const P = [() => [cyl(0.14, 0.14, 0.05, '#c08345', 0, -0.42, 0.14, Math.PI / 2, 0, 0, 14), ball(0.025, '#4a2b1a', 0.05, -0.38, 0.17), ball(0.025, '#4a2b1a', -0.05, -0.45, 0.17), ball(0.025, '#4a2b1a', 0.03, -0.49, 0.17)],
+    () => [...Array(7)].map((_, k) => cyl(0.035, 0.035, 0.09, k % 2 ? '#d4232b' : '#ffffff', 0, -0.62 + k * 0.09, 0.12, 0, 0, 0, 8)).concat([ring(0.09, 0.035, '#ffffff', 0, 0.02, 0.21, 0, Math.PI / 2, 0, Math.PI)]),
+    () => [cone(0.12, 0.2, '#f0c040', 0, -0.5, 0.12, 0, 0, 0, 14), cyl(0.03, 0.03, 0.12, '#6b3f28', 0, -0.38, 0.12), ball(0.04, '#c8962a', 0, -0.62, 0.12)]][i % 4]; if (P) r.armR.add(mesh(P()));
+  if (i % 4 === 3) r.body.add(mesh([ball(0.36, '#8a5b3a', 0, 0.32, -0.42, 1, 1.1, 0.85), cyl(0.09, 0.14, 0.16, '#8a5b3a', 0.12, 0.72, -0.32, -0.4), ring(0.11, 0.03, '#e8d3a0', 0.12, 0.68, -0.33, Math.PI / 2 - 0.4)]));
+  return r;
 }
 const COATS = [['#2f7d5b', '#e8b23a'], ['#8a4fa3', '#f2e2c4'], ['#c96a2b', '#2d5e8c'], ['#2f62a8', '#e05a4a'], ['#b23a5a', '#cfe3d0'], ['#4d7d2f', '#f0d9a0'], ['#7d5533', '#5fb3b0']];
 export function caroler(i) {
@@ -58,10 +63,10 @@ export function reindeer(i) {
   return r;
 }
 const WRAP = [['#d4353c', '#ffe08a'], ['#2f7d5b', '#f6ead6'], ['#3f6fb5', '#ffd34d'], ['#8a4fa3', '#9fe3d0'], ['#e2882d', '#fff3d6']];
-export function gift(i) {
-  const [c, t] = WRAP[i % WRAP.length], root = new THREE.Group(), body = group(root, 0, 0, 0);
-  body.add(mesh([box(0.62, 0.5, 0.62, c, 0, 0.25, 0, 0.05), box(0.68, 0.13, 0.68, c, 0, 0.5, 0, 0.04), box(0.14, 0.585, 0.7, t, 0, 0.285, 0), box(0.7, 0.585, 0.14, t, 0, 0.285, 0), ring(0.12, 0.045, t, -0.12, 0.66, 0, 0, 0.5, 0.5), ring(0.12, 0.045, t, 0.12, 0.66, 0, 0, -0.5, -0.5), ball(0.07, t, 0, 0.62, 0)]));
-  const eyes = mesh([ball(0.07, '#ffffff', -0.13, 0.34, 0.33, 1, 1.1, 0.6), ball(0.07, '#ffffff', 0.13, 0.34, 0.33, 1, 1.1, 0.6), ball(0.035, '#1c1412', -0.12, 0.34, 0.37), ball(0.035, '#1c1412', 0.12, 0.34, 0.37), ball(0.05, '#3a1518', 0, 0.2, 0.355, 1.3, 0.6, 0.4)], MAT.gloss, false); body.add(eyes);
-  return { root, body, eyes, id: 0 };
+const GG = [], giftGeo = i => GG[i %= WRAP.length] || (GG[i] = (([c, t]) => merge([box(0.62, 0.5, 0.62, c, 0, 0.25, 0, 0.05), box(0.68, 0.13, 0.68, c, 0, 0.5, 0, 0.04), box(0.14, 0.585, 0.7, t, 0, 0.285, 0), box(0.7, 0.585, 0.14, t, 0, 0.285, 0), ring(0.12, 0.045, t, -0.12, 0.66, 0, 0, 0.5, 0.5), ring(0.12, 0.045, t, 0.12, 0.66, 0, 0, -0.5, -0.5), ball(0.07, t, 0, 0.62, 0)]))(WRAP[i]));
+let GE; const giftEyes = () => GE || (GE = merge([ball(0.07, '#ffffff', -0.13, 0.34, 0.33, 1, 1.1, 0.6), ball(0.07, '#ffffff', 0.13, 0.34, 0.33, 1, 1.1, 0.6), ball(0.035, '#1c1412', -0.12, 0.34, 0.37), ball(0.035, '#1c1412', 0.12, 0.34, 0.37), ball(0.05, '#3a1518', 0, 0.2, 0.355, 1.3, 0.6, 0.4)]));
+export function gift() {          // a pooled present: call wrap(colour) whenever it starts standing in for another one
+  const root = new THREE.Group(), body = group(root), m = new THREE.Mesh(giftGeo(0), MAT.soft), eyes = new THREE.Mesh(giftEyes(), MAT.gloss); m.castShadow = m.receiveShadow = true; body.add(m, eyes);
+  return { root, body, eyes, id: 0, c: 0, wrap(c) { this.c = c; m.geometry = giftGeo(c); } };
 }
 export const carrot = () => mesh([cone(0.075, 0.42, '#ff8a2b', 0, 0, 0, Math.PI, 0, 0, 10), cone(0.05, 0.18, '#4fae4a', 0.03, 0.27, 0, 0, 0, -0.35, 6), cone(0.05, 0.18, '#5fc05a', -0.03, 0.27, 0, 0, 0, 0.35, 6)]);
