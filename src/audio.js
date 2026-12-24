@@ -1,4 +1,4 @@
-// 100% synthesised with the Web Audio API: no audio files. Engine (limiter, voice cap, noise beds, spatial pan) adapted from the author's aquarium tech.
+// 100% synthesised with the Web Audio API: no audio files.
 const rr = (a, b) => a + (b - a) * Math.random(), cl = (v, a, b) => Math.min(b, Math.max(a, v)), mtof = m => 440 * 2 ** ((m - 69) / 12);
 // Public-domain melodies as [midi, beats]. 0 = rest.
 const J = [[64, 1], [64, 1], [64, 2], [64, 1], [64, 1], [64, 2], [64, 1], [67, 1], [60, 1.5], [62, .5], [64, 4], [65, 1], [65, 1], [65, 1.5], [65, .5], [65, 1], [64, 1], [64, 1], [64, .5], [64, .5], [64, 1], [62, 1], [62, 1], [64, 1], [62, 2], [67, 2],
@@ -50,7 +50,10 @@ export class Audio {
     set(this.carG.gain, sing ? (open ? 0.5 + 0.05 * w.n : 0.3) : 0, open ? 0.25 : 0.08); set(this.carLP.frequency, open ? 5200 : 420, 0.05);
     set(this.boxDuck.gain, sing && open ? 0.18 : muf ? 0.6 : 1, 0.3); set(this.wind.gain, open ? 0.12 : 0.05, 0.4); set(this.fireBed.gain, playing ? 0.16 * Math.min(1, sim.fire.fuel * 2) : 0.08, 0.3);
     if (playing && sim.fire.fuel > 0 && Math.random() < 0.05) this.hiss(rr(1500, 3800), 900, 2, t, rr(0.02, 0.05), rr(0.02, 0.06), this.pan(0.9), 0.003);
-    const last = playing ? Math.max(0, sim.tt - 240) / 60 : 0; this.tempo = 1 + 0.55 * Math.min(1, last * 1.5);
+    // hooves: a lazy clip-clop that gets busier with every reindeer
+    if (playing && sim.deer.st === 'stomp') { if (!(this.hoof > t - 0.4)) this.hoof = t + 0.02; while (this.hoof < t + 0.12) { const a = rr(0.09, 0.16); this.tone('sine', rr(105, 150), 60, this.hoof, 0.09, a, this.deerP || (this.deerP = this.pan(1)), 0.005); this.tone('triangle', rr(420, 560), 300, this.hoof, 0.035, a * 0.25, this.deerP, 0.003); this.hoof += (this.hi = !this.hi) ? 0.12 : 0.34 - 0.035 * sim.deer.n; } }
+    if (playing && sim.giftsIn && Math.random() < 0.016 * sim.giftsIn) this.play('rattle', { x: rr(-2, 4) });
+    const last = playing && sim.rush ? (sim.tt - 250) / 50 : 0; this.tempo = 1 + 0.6 * Math.min(1, last * 1.2);
     const bs = SONGS[last > 0 ? 'jingle' : 'silent'];
     if (this.song !== bs) { this.song = bs; this.idx.box = 0; }
     if (this.next.box < t - 0.5) this.next.box = t + 0.05;
@@ -89,6 +92,14 @@ export class Audio {
       case 'fireOut': this.hiss(4200, 1200, 0.9, t, 0.9, 0.09, P, 0.05); break;
       case 'hot': this.sung(260, t, 0.3, 0.2, [[600, 5, 1], [1000, 7, 0.6], [2500, 8, 0.2]], P, { fall: 1.25 }); break;
       case 'door': this.tone('sawtooth', 95, 140, t, 0.4, 0.035, P, 0.08); this.tone('sine', 140, 70, t + 0.42, 0.15, 0.25, P); break;
+      case 'gift': case 'split': { const o = this.tone('triangle', 190, 520, t, 0.32, 0.22, P, 0.01); o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(430, t + 0.08); o.frequency.exponentialRampToValueAtTime(260, t + 0.16); o.frequency.exponentialRampToValueAtTime(640, t + 0.3); break; }
+      case 'rattle': for (let i = 0; i < 3; i++) this.tone('triangle', rr(700, 1000), 500, t + i * 0.06, 0.04, 0.05, P, 0.003); break;
+      case 'grab': this.tone('sine', 300, 520, t, 0.1, 0.16, P); break;
+      case 'throw': case 'feed': this.hiss(500, 2200, 1, t, 0.3, 0.2, P, 0.08); this.tone('sine', 300, 700, t, 0.25, 0.1, P, 0.03); this.tone('sine', 120, 55, t + 0.62, 0.2, 0.3, P, 0.006); if (k === 'feed') for (let i = 0; i < 4; i++) this.hiss(1500, 700, 2.5, t + 0.9 + i * 0.16, 0.07, 0.14, P, 0.004); break;
+      case 'snip': for (const d of [0, 0.13]) { this.hiss(3200, 5200, 4, t + d, 0.06, 0.2, P, 0.004); this.tone('triangle', 2100, 1500, t + d, 0.05, 0.05, P, 0.003); } this.hiss(900, 400, 0.8, t + 0.12, 0.3, 0.1, P, 0.04); break;
+      case 'creak': for (let i = 0; i < 5; i++) this.tone('sawtooth', 70 + i * 14, 90 + i * 16, t + i * 0.11, 0.1, 0.06, P, 0.02); break;
+      case 'bells': for (let i = 0; i < 7; i++) { const f = rr(2300, 3300); this.tone('sine', f, f, t + i * 0.1, 0.16, 0.035, P, 0.004); } break;
+      case 'deerLand': for (let i = 0; i < 4; i++) this.tone('sine', 120, 50, t + i * 0.07, 0.18, 0.35, P, 0.006); break;
       case 'lost': [[392, 0], [370, .22], [349, .44], [311, .7]].forEach(([f, d], i) => this.sung(f / 2, t + d, i === 3 ? 0.9 : 0.2, 0.3, HO, P, i === 3 ? { fall: 0.8 } : {})); break;
       case 'alarm': for (let r = 0; r < 4; r++) for (let i = 0; i < 4; i++) this.tone('triangle', 1318, 1318, t + r * 0.75 + i * 0.1, 0.09, 0.06 + 0.04 * r, P, 0.01); break;
       case 'win': [[523, 0], [659, .12], [784, .24], [1047, .4]].forEach(([f, d]) => this.tone('sine', f, f, t + d, 0.8, 0.12, P)); break;

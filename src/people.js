@@ -48,3 +48,20 @@ export function caroler(i) {
   r.book = mesh([box(0.36, 0.26, 0.03, w, 0, 0, 0, 0.01), box(0.4, 0.3, 0.02, '#8d2f2f', 0, 0, 0.02, 0.01)]); r.book.position.set(0, 0.16, 0.47); r.book.rotation.x = -0.5; r.body.add(r.book);
   r.armL.rotation.set(-1.05, 0, 0.42); r.armR.rotation.set(-1.05, 0, -0.42); return r;
 }
+export function reindeer(i) {
+  const c = ['#8a5a38', '#7a4c2e', '#96653f'][i % 3], b = '#d9b48a', root = new THREE.Group(), body = group(root, 0, 0.62, 0), r = { root, body, legs: [] };
+  body.add(mesh([cap(0.27, 0.52, c, 0, 0.1, 0, Math.PI / 2), ball(0.24, b, 0, 0.02, 0, 0.9, 0.9, 1.5), ball(0.11, '#f6ead6', 0, 0.28, -0.52), ring(0.29, 0.045, i % 2 ? '#c8333a' : '#2f7d4f', 0, 0.1, 0.12), ball(0.05, '#f0c040', 0, -0.2, 0.14)]));
+  r.head = group(body, 0, 0.36, 0.42); r.head.add(mesh([cap(0.12, 0.3, c, 0, 0.02, 0.02, 0.45), ball(0.2, c, 0, 0.28, 0.12), ball(0.14, b, 0, 0.22, 0.32, 1, 0.85, 1.1), ball(0.075, i % 5 === 0 ? '#ff3b30' : '#2a1b16', 0, 0.27, 0.46), cone(0.06, 0.2, c, -0.2, 0.38, 0.05, 0, 0, 1.1), cone(0.06, 0.2, c, 0.2, 0.38, 0.05, 0, 0, -1.1),
+    ...[-1, 1].flatMap(s => [cyl(0.028, 0.036, 0.42, '#e6cfa6', s * 0.17, 0.62, 0.04, 0, 0, -s * 0.38, 8), cyl(0.022, 0.028, 0.24, '#e6cfa6', s * 0.32, 0.7, 0.07, 0.2, 0, -s * 1.1, 8), cyl(0.02, 0.026, 0.2, '#e6cfa6', s * 0.18, 0.78, 0.12, 0.6, 0, s * 0.2, 8)])]));
+  r.head.add(mesh([ball(0.05, '#ffffff', -0.1, 0.34, 0.27), ball(0.05, '#ffffff', 0.1, 0.34, 0.27), ball(0.028, '#1c1412', -0.1, 0.34, 0.315), ball(0.028, '#1c1412', 0.1, 0.34, 0.315)], MAT.gloss, false));
+  for (const [x, z] of [[-0.15, 0.3], [0.15, 0.3], [-0.15, -0.3], [0.15, -0.3]]) { const g = group(body, x, -0.08, z); g.add(mesh([cyl(0.062, 0.048, 0.46, c, 0, -0.24, 0, 0, 0, 0, 10), cyl(0.065, 0.07, 0.1, '#2a1b16', 0, -0.49, 0.01, 0, 0, 0, 10)])); r.legs.push(g); }
+  return r;
+}
+const WRAP = [['#d4353c', '#ffe08a'], ['#2f7d5b', '#f6ead6'], ['#3f6fb5', '#ffd34d'], ['#8a4fa3', '#9fe3d0'], ['#e2882d', '#fff3d6']];
+export function gift(i) {
+  const [c, t] = WRAP[i % WRAP.length], root = new THREE.Group(), body = group(root, 0, 0, 0);
+  body.add(mesh([box(0.62, 0.5, 0.62, c, 0, 0.25, 0, 0.05), box(0.68, 0.13, 0.68, c, 0, 0.5, 0, 0.04), box(0.14, 0.585, 0.7, t, 0, 0.285, 0), box(0.7, 0.585, 0.14, t, 0, 0.285, 0), ring(0.12, 0.045, t, -0.12, 0.66, 0, 0, 0.5, 0.5), ring(0.12, 0.045, t, 0.12, 0.66, 0, 0, -0.5, -0.5), ball(0.07, t, 0, 0.62, 0)]));
+  const eyes = mesh([ball(0.07, '#ffffff', -0.13, 0.34, 0.33, 1, 1.1, 0.6), ball(0.07, '#ffffff', 0.13, 0.34, 0.33, 1, 1.1, 0.6), ball(0.035, '#1c1412', -0.12, 0.34, 0.37), ball(0.035, '#1c1412', 0.12, 0.34, 0.37), ball(0.05, '#3a1518', 0, 0.2, 0.355, 1.3, 0.6, 0.4)], MAT.gloss, false); body.add(eyes);
+  return { root, body, eyes, id: 0 };
+}
+export const carrot = () => mesh([cone(0.075, 0.42, '#ff8a2b', 0, 0, 0, Math.PI, 0, 0, 10), cone(0.05, 0.18, '#4fae4a', 0.03, 0.27, 0, 0, 0, -0.35, 6), cone(0.05, 0.18, '#5fc05a', -0.03, 0.27, 0, 0, 0, 0.35, 6)]);

@@ -9,9 +9,9 @@ try { await Promise.race([Promise.all([document.fonts.load('700 40px Quicksand')
 try { view = new View(document.getElementById('c')); }
 catch (e) { console.error(e); document.getElementById('nogl').hidden = false; throw e; }
 
-const MARK = { window: [SPOTS.window.ox, 3.55, -3.2], fire: [SPOTS.fire.ox, 1.95, -2.3] };
-const at = id => view.project(...MARK[id]);
-function start(q = quick) { quick = q; sim = new Sim({ night: q ? 90 : undefined }); view.reset(); ui.show(null); ui.lids(false); ui.clearMarks(); mode = 'play'; acc = 0; actQ = false; nights++; audio.unlock(); audio.suspend(false); ui.caption('All was calm...', '', 2.2); }
+const at = id => { const v = view.anchor(id, sim); return view.project(v.x, v.y, v.z); };
+let losses = 0;   // every lost night makes the next one a little gentler (up to three steps), a win resets it
+function start(q = quick) { quick = q; sim = new Sim({ night: q ? 90 : undefined, mercy: losses }); view.reset(); ui.show(null); ui.lids(false); ui.clearMarks(); document.getElementById('hud').classList.remove('rush'); mode = 'play'; acc = 0; actQ = false; nights++; audio.unlock(); audio.suspend(false); ui.caption('All was calm...', '', 2.2); }
 function go(a) {
   audio.unlock(); audio.play('click');
   if (a === 'play') start(false); else if (a === 'quick') start(true); else if (a === 'restart') start();
@@ -22,19 +22,27 @@ function go(a) {
 }
 ui.onGo(go); ui.bindVolumes(audio); ui.show('menu');
 
-const HEARD = { knock: -3.6, sing: -3.6, close: -3.6, chimney: 0.9, land: 0.9, bounce: 0.9, log: 0.9, fireOut: 0.9, door: 6.5 };
-const SFX = { knock: 'knock', sing: 'burst', close: 'close', chimney: 'chimney', land: 'land', bounce: 'bounce', log: 'log', fireOut: 'fireOut', door: 'door', noop: 'noop', ho: 'ho', hot: 'hot', lost: 'lost' };
+const HEARD = { knock: -3.6, sing: -3.6, close: -3.6, chimney: 0.9, land: 0.9, bounce: 0.9, log: 0.9, fireOut: 0.9, door: 6.5, gift: 4.2, snip: 4.8, treeWakes: 4.8, creak: 4.8, throw: 6.5, feed: 6.5, carrot: 5.9, deerCome: 2, deerLand: 1, deerGone: 7 };
+const SFX = { knock: 'knock', sing: 'burst', close: 'close', chimney: 'chimney', land: 'land', bounce: 'bounce', log: 'log', fireOut: 'fireOut', door: 'door', noop: 'noop', ho: 'ho', hot: 'hot', lost: 'lost', gift: 'gift', split: 'split', grab: 'grab', throw: 'throw', feed: 'feed', carrot: 'grab', snip: 'snip', treeWakes: 'creak', creak: 'creak', deerCome: 'bells', deerLand: 'deerLand', deerGone: 'bells' };
 function onEvent(e) {
   view.onEvent(e, sim); if (SFX[e.type]) audio.play(SFX[e.type], { x: e.x ?? HEARD[e.type] ?? sim.player.x });
   if (e.type === 'sing' && sim.win.visits === 1) ui.caption('(cancelled.)', 'stamp', 1.7);
   if (e.type === 'close') ui.float(e.early ? 'NOPE.' : 'SLAM!', at('window'), 'hot');
   if (e.type === 'land') { ui.float(e.n > 1 ? `THUD ×${e.n}` : 'THUD!', view.project(0.9, 1.6, -2.2), 'ho'); if (sim.santasMet === 1) ui.caption('That was not the wind.', '', 2.4); }
   if (e.type === 'bounce') ui.float('HOT HOT HOT!', view.project(0.9, 1.5, -2.2), 'hot');
+  if (e.type === 'split') ui.float('+1', view.project(e.x, 1.1, e.z), 'note');
+  if (e.type === 'gift' && sim.seen.gift === 1 && sim.giftsIn <= 2) ui.caption('Did that present just... move?', '', 2.6);
+  if (e.type === 'snip') ui.float('SNIP!', at('tree'), 'note');
+  if (e.type === 'treeWakes') ui.caption('The tree is having a growth spurt.', '', 2.6);
+  if (e.type === 'throw') ui.float(e.n > 1 ? `YEET ×${e.n}` : 'YEET!', at('door'), 'hot');
+  if (e.type === 'feed') ui.float(e.n ? 'CARROT!' : '...okay?', at('door'), 'hot');
+  if (e.type === 'deerLand') { ui.float('CLOMP CLOMP', at('roof'), 'ho'); if (sim.deer.visits === 1) ui.caption('Something is tap dancing on the roof.', '', 2.6); }
+  if (e.type === 'rush') { ui.caption('5 AM. Everybody is here.', 'stamp', 2.4); document.getElementById('hud').classList.add('rush'); }
   if (e.type === 'hot') ui.float('Too warm!', view.project(e.x, 1.7, e.z), 'ho');
   if (e.type === 'ho') { ui.float('HO HO HO!', view.project(e.x, 1.8, e.z), 'ho'); const r = view.san.find(s => s.id === e.id); if (r) r.hoT = 0.75; }
   if (e.type === 'noop') ui.float('...mumble...', view.project(sim.player.x, 1.8, sim.player.z), 'z');
-  if (e.type === 'lost') { mode = 'lost'; endT = 0; ui.clearMarks(); const w = { window: 'The carolers did it. They are very proud.', fire: `Santa did it. All ${Math.max(1, sim.santasIn)} of him.` }; ui.text('#lost .when', `It is ${sim.clock()}. Morning is a long way off.`); ui.text('#lost .why', w[sim.culprit()]); }
-  if (e.type === 'won') { mode = 'won'; endT = 0; ui.clearMarks(); audio.play('alarm', { x: -5.8 }); }
+  if (e.type === 'lost') { mode = 'lost'; endT = 0; ui.clearMarks(); const w = { window: 'The carolers did it. They are very proud.', fire: `Santa did it. All ${Math.max(1, sim.santasIn)} of him.`, gift: 'The presents did it. They started a family.', tree: 'The tree did it. It has outgrown the house.', roof: 'The reindeer did it. Eight hooves would have been plenty.' }; losses++; ui.text('#lost .when', `It is ${sim.clock()}. Morning is a long way off.`); ui.text('#lost .why', w[sim.culprit()]); }
+  if (e.type === 'won') { losses = 0; mode = 'won'; endT = 0; ui.clearMarks(); audio.play('alarm', { x: -5.8 }); }
 }
 // ---- input ----
 const MOVE = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
@@ -47,8 +55,8 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); if (mode === 'play' && !DBG) go('pause'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play') go('pause'); audio.suspend(true); } else if (mode !== 'pause') audio.suspend(false); });
-view.el.addEventListener('pointerdown', e => { audio.unlock(); if (mode !== 'play') return; const p = view.pick(e.clientX, e.clientY); if (p.id) press(p.id); else sim.goTo(p.x, p.z); });
-function press(id) { if (mode !== 'play') return; if (sim.usable(id)) sim.goSpot(id); else sim.goTo(SPOTS[id].x, SPOTS[id].z); }
+view.el.addEventListener('pointerdown', e => { audio.unlock(); if (mode !== 'play') return; const p = view.pick(e.clientX, e.clientY); const g = sim.gifts.find(q => q.st === 'in' && Math.hypot(q.x - p.x, q.z - p.z) < 0.6); if (p.id) press(p.id); else if (g && sim.usable('gift')) sim.goTo(g.x, g.z, 'gift'); else sim.goTo(p.x, p.z); });
+function press(id) { if (mode !== 'play') return; const q = sim.spotOf(id); if (!q) return; if (sim.usable(q.id)) sim.goSpot(id); else sim.goTo(q.x, q.z); }
 addEventListener('contextmenu', e => e.preventDefault()); addEventListener('resize', () => view.resize());
 
 // ---- loop ----

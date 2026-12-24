@@ -1,5 +1,4 @@
-// Geometry, particle and performance helpers. Adapted from the author's own "Relaxing Aquarium" tech (merge / place / tint kit, analytic GPU particle pool,
-// adaptive resolution) and rewritten for a plain WebGL2 renderer.
+// Geometry, particle and performance helpers.
 import * as THREE from 'three';
 export const TAU = Math.PI * 2, rr = (a, b) => a + (b - a) * Math.random(), cl = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + (b - a) * k;
 export const smooth = (a, b, x) => { const t = cl((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -34,7 +33,7 @@ export function rbox(w, h, d, b = 0.05, S = 6) {   // box with rounded edges
 export const box = (w, h, d, c, x, y, z, b, rx, ry, rz) => tint(put(b ? rbox(w, h, d, b) : new THREE.BoxGeometry(w, h, d), x, y, z, rx, ry, rz), c);
 export const cyl = (rt, rb, h, c, x, y, z, rx, ry, rz, s = 18) => tint(put(new THREE.CylinderGeometry(rt, rb, h, s), x, y, z, rx, ry, rz), c);
 export const cone = (r, h, c, x, y, z, rx, ry, rz, s = 18) => tint(put(new THREE.ConeGeometry(r, h, s), x, y, z, rx, ry, rz), c);
-export const ball = (r, c, x, y, z, sx = 1, sy = sx, sz = sx, a = 20, b = 14) => tint(put(new THREE.SphereGeometry(r, a, b), x, y, z, 0, 0, 0, sx, sy, sz), c);
+export const ball = (r, c, x, y, z, sx = 1, sy = sx, sz = sx, a = r < 0.07 ? 8 : r < 0.15 ? 12 : 18, b = r < 0.07 ? 6 : r < 0.15 ? 8 : 12) => tint(put(new THREE.SphereGeometry(r, a, b), x, y, z, 0, 0, 0, sx, sy, sz), c);
 export const cap = (r, l, c, x, y, z, rx, ry, rz) => tint(put(new THREE.CapsuleGeometry(r, l, 5, 14), x, y, z, rx, ry, rz), c);
 export const ring = (R, r, c, x, y, z, rx, ry, rz, arc = TAU, sx, sy, sz) => tint(put(new THREE.TorusGeometry(R, r, 8, 24, arc), x, y, z, rx, ry, rz, sx, sy, sz), c);
 

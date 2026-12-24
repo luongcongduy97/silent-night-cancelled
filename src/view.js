@@ -1,8 +1,8 @@
 // Three.js view of the simulation: the doll's-house set, the cast and the effects. Reads Sim, never changes it.
 import * as THREE from 'three';
 import { AdaptiveRes, Particles, TAU, backOut, ball, box, cl, cone, cyl, lerp, merge, ring, rr, smooth, tint, put } from './kit.js';
-import { MAT, caroler, mesh, person, santa, sleeper } from './people.js';
-import { ROOM, SPOTS, DOOR, MAX_SANTAS } from './sim.js';
+import { MAT, caroler, carrot, gift, mesh, reindeer, santa, sleeper } from './people.js';
+import { ROOM, SPOTS, DOOR, MAX_GIFTS, MAX_SANTAS } from './sim.js';
 const V3 = THREE.Vector3, FOV = 30, WX = -3.6, WW = 2.6, WY0 = 1.35, WY1 = 3.35, FX = 0.9, BACK = ROOM.z0;
 const BEDQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V3(0, 0, -1), new V3(-1, 0, 0), new V3(0, 1, 0)));   // on his back, head on the pillow
 export const CAL = new V3(-1.42, 2.7, BACK + 0.03);
@@ -92,9 +92,13 @@ export class View {
     this.S.add(mesh(f));
     const shade = mesh([cone(0.32, 0.36, '#ffdf9e', -6.05, 1.28, -0.05)], MAT.glow, false); this.S.add(shade);
     // Christmas tree (small and innocent, for now)
-    this.tree = new THREE.Group(); this.tree.position.set(4.9, 0, -2.4); const t = [cyl(0.36, 0.28, 0.42, '#b5533c', 0, 0.21, 0), cyl(0.09, 0.12, 0.5, '#5d3a28', 0, 0.55, 0)];
+    this.tree = new THREE.Group(); this.tree.position.set(4.8, 0, -2.45); this.treeG = 0; this.treeV = 0; this.S.add(mesh([cyl(0.36, 0.28, 0.42, '#b5533c', 4.8, 0.21, -2.45)])); const t = [cyl(0.09, 0.12, 0.5, '#5d3a28', 0, 0.55, 0)];
     for (let i = 0; i < 4; i++) t.push(cone(0.85 - i * 0.18, 0.75, i % 2 ? '#2f7346' : '#2a693f', 0, 0.95 + i * 0.38, 0, 0, i, 0, 14)); this.tree.add(mesh(t));
-    const b = [ball(0.14, '#ffd86b', 0, 2.55, 0, 1, 1.2, 0.6)]; for (let i = 0; i < 16; i++) { const a = i * 2.4, k = i / 16, r = 0.76 * (1 - k * 0.78); b.push(ball(0.055, ['#ff6b5a', '#ffd86b', '#7fd0ff', '#8ff0a0'][i % 4], Math.cos(a) * r, 0.75 + k * 1.45, Math.sin(a) * r)); } this.tree.add(mesh(b, MAT.glow, false)); this.S.add(this.tree);
+    this.star = mesh([ball(0.15, '#ffd86b', 0, 0, 0, 1, 1.2, 0.6)], MAT.glow, false); this.star.position.y = 2.5; this.tree.add(this.star); const b = []; for (let i = 0; i < 16; i++) { const a = i * 2.4, k = i / 16, r = 0.76 * (1 - k * 0.78); b.push(ball(0.055, ['#ff6b5a', '#ffd86b', '#7fd0ff', '#8ff0a0'][i % 4], Math.cos(a) * r, 0.75 + k * 1.45, Math.sin(a) * r)); } this.tree.add(mesh(b, MAT.glow, false)); this.S.add(this.tree);
+    // carrot basket by the door
+    const bk = [cyl(0.36, 0.28, 0.4, '#b98a4e', 5.95, 0.2, 2.9, 0, 0, 0, 20), ring(0.36, 0.045, '#a0723a', 5.95, 0.4, 2.9, Math.PI / 2, 0, 0), ring(0.31, 0.03, '#a0723a', 5.95, 0.2, 2.9, Math.PI / 2, 0, 0)];
+    for (let i = 0; i < 8; i++) { const a = i * 2.4, q = 0.05 + 0.022 * i; bk.push(cone(0.07, 0.36, '#ff8a2b', 5.95 + Math.cos(a) * q, 0.42, 2.9 + Math.sin(a) * q, Math.PI + 0.25 * Math.sin(a), 0, 0.3 * Math.cos(a), 9), cone(0.055, 0.17, '#4fae4a', 5.95 + Math.cos(a) * q * 1.3, 0.62, 2.9 + Math.sin(a) * q * 1.3, 0.3 * Math.sin(a), 0, -0.3 * Math.cos(a), 6)); }
+    this.S.add(mesh(bk));
     // calendar
     const cv = document.createElement('canvas'); cv.width = 384; cv.height = 448; const x = cv.getContext('2d'); x.fillStyle = '#fffaf0'; x.fillRect(0, 0, 384, 448); x.fillStyle = '#c8333a'; x.fillRect(0, 0, 384, 112); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '700 62px Quicksand,system-ui,sans-serif'; x.fillText('DECEMBER', 192, 78); x.fillStyle = '#2a2430'; x.font = '700 250px Quicksand,system-ui,sans-serif'; x.fillText('24', 192, 350); x.font = '600 40px Quicksand,system-ui,sans-serif'; x.fillStyle = '#8a7d78'; x.fillText('Christmas Eve', 192, 418);
     const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; const cal = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.91), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.9 })); cal.position.copy(CAL); this.S.add(cal, mesh([box(0.86, 1.0, 0.04, '#7a4a2e', CAL.x, CAL.y, CAL.z - 0.03)]));
@@ -103,25 +107,29 @@ export class View {
     this.fireLogs = mesh([cyl(0.1, 0.1, 1.05, '#5d3a26', FX, 0.17, -2.72, 0, 0, Math.PI / 2), cyl(0.1, 0.1, 1.0, '#6e4529', FX, 0.18, -2.98, 0, 0.12, Math.PI / 2), cyl(0.1, 0.1, 0.9, '#5d3a26', FX, 0.34, -2.85, 0, -0.15, Math.PI / 2)]); this.S.add(this.fireLogs);
     this.ember = mesh([ball(0.5, '#ff5a1a', FX, 0.12, -2.85, 1.1, 0.12, 0.5)], MAT.glow.clone(), false); this.S.add(this.ember);
     // clickable areas
-    this.hits = []; const hit = (id, w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial()); m.position.set(x, y, z); m.visible = false; m.userData.id = id; m.updateMatrixWorld(); this.hits.push(m); }; hit('window', 3.2, 2.7, 0.8, WX, 2.35, -3.4); hit('fire', 3.2, 4.4, 1.3, FX, 2.2, -2.9);
+    this.hits = []; const hit = (id, w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial()); m.position.set(x, y, z); m.visible = false; m.userData.id = id; m.updateMatrixWorld(); this.hits.push(m); }; hit('window', 3.2, 2.7, 0.8, WX, 2.35, -3.4); hit('fire', 3.2, 4.4, 1.3, FX, 2.2, -2.9); hit('tree', 1.9, 3.2, 1.6, 4.8, 1.6, -2.4); hit('door', 0.5, 2.9, 1.9, 6.6, 1.4, 0.9); hit('basket', 1.1, 1, 1.1, 5.95, 0.45, 2.9); hit('roof', 14, 2.6, 0.6, 0, 6, -4.6);
   }
   cast() {
     this.me = sleeper(); this.S.add(this.me.root); this.me.pos = new V3(); this.mePh = 0; this.meFace = 0; this.rise = 0;
     this.car = []; for (let i = 0; i < 7; i++) { const c = caroler(i), front = i < 3; c.bx = WX + (front ? (i - 1) * 0.82 : (i - 4.5) * 0.68); c.by = front ? 0.42 : 0.92; c.root.position.set(c.bx, -2, front ? -4.35 : -5.0); c.k = 0; c.root.visible = false; this.S.add(c.root); this.car.push(c); }
     this.carOrder = [1, 4, 5, 0, 2, 3, 6];
     this.san = []; for (let i = 0; i < MAX_SANTAS + 3; i++) { const s = santa(i); s.root.visible = false; s.id = 0; this.S.add(s.root); this.san.push(s); }
+    this.gf = []; for (let i = 0; i < MAX_GIFTS + 6; i++) { const g = gift(i); g.root.visible = false; this.S.add(g.root); this.gf.push(g); }
+    this.pile = []; for (let i = 0; i < 24; i++) { const g = gift(i); g.eyes.visible = false; g.root.visible = false; g.t = 9; this.S.add(g.root); this.pile.push(g); } this.pileN = 0;
+    this.dr = []; const dx = [-2.2, 3.2, -5, 5.4, -0.6]; for (let i = 0; i < 5; i++) { const d = reindeer(i); d.root.scale.setScalar(1.15); d.root.visible = false; d.hx = dx[i]; d.hy = 0.4 + (i % 2) * 0.5; d.mode = 'off'; d.t = 0; d.ph = i * 1.3; d.root.rotation.order = 'YXZ'; this.S.add(d.root); this.dr.push(d); }
+    this.carrotM = carrot(); this.carrotM.visible = false; this.S.add(this.carrotM); this.carrotF = carrot(); this.carrotF.visible = false; this.S.add(this.carrotF); this.carT = 9;
     this.faller = santa(1); this.faller.root.visible = false; this.S.add(this.faller.root); this.fall = null;
   }
   resize() {
-    const w = innerWidth, h = innerHeight; this.R.setSize(w, h); const c = this.cam, a = w / h; c.aspect = a; const t = Math.tan(FOV / 2 * Math.PI / 180), d = Math.max(5.15 / t, 8.35 / (t * a)); c.updateProjectionMatrix();
-    const pitch = 0.4; this.home = { p: new V3(0, 3.15 + Math.sin(pitch) * d, -0.7 + Math.cos(pitch) * d), t: new V3(0, 3.15, -0.7) };
+    const w = innerWidth, h = innerHeight; this.R.setSize(w, h); const c = this.cam, a = w / h; c.aspect = a; const t = Math.tan(FOV / 2 * Math.PI / 180), d = Math.max(5.85 / t, 8.6 / (t * a)); c.updateProjectionMatrix();
+    const pitch = 0.4; this.home = { p: new V3(0, 2.45 + Math.sin(pitch) * d, -0.7 + Math.cos(pitch) * d), t: new V3(0, 2.45, -0.7) };
   }
   project(x, y, z) { const v = this.tmp.set(x, y, z).project(this.cam); return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight }; }
   pick(px, py) {
     this.ray.setFromCamera(new THREE.Vector2(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2), this.cam); const h = this.ray.intersectObjects(this.hits)[0]; if (h) return { id: h.object.userData.id };
     const o = this.ray.ray.origin, d = this.ray.ray.direction, k = -o.y / d.y; return { x: o.x + d.x * k, z: o.z + d.z * k };
   }
-  reset() { for (const s of this.san) { s.id = 0; s.root.visible = false; } for (const c of this.car) c.k = 0; this.fall = null; this.faller.root.visible = false; this.camK = 0; this.focus = null; this.rise = 0; this.bulge.value.z = 0; this.doorT = 0; this.kick = null; }
+  reset() { for (const g of this.gf) { g.id = 0; g.root.visible = false; } for (const g of this.pile) { g.root.visible = false; g.t = 9; } this.pileN = 0; for (const d of this.dr) { d.mode = 'off'; d.root.visible = false; } this.treeG = this.treeV = 0; this.carT = 9; for (const s of this.san) { s.id = 0; s.root.visible = false; } for (const c of this.car) c.k = 0; this.fall = null; this.faller.root.visible = false; this.camK = 0; this.focus = null; this.rise = 0; this.bulge.value.z = 0; this.doorT = 0; this.kick = null; }
   onEvent(e, sim) {
     const fx = this.fx;
     if (e.type === 'close') { fx.burst(10, WX, 2.4, BACK + 0.3, 1.6, 0.6, '#eaf3ff', 0.16, 0); this.shake = 0.12; }
@@ -131,6 +139,16 @@ export class View {
     if (e.type === 'bounce') { fx.burst(22, FX, 0.7, -2.3, 3, 0.7, ['#ffb02e', '#ff7a1f', '#ffe27a'], 0.14, 2, { g: -3 }); fx.burst(10, FX, 0.8, -2.2, 1.5, 0.9, '#8a8286', 0.6, 0); this.shake = 0.2; for (let i = 0; i < 8; i++) fx.add(FX + rr(-0.3, 0.3), 7.25, -4.7, rr(-0.5, 0.5), rr(1, 2.6), 0, 1.4, '#b9b2b8', 0.7, 0, { delay: 0.5 + i * 0.05 }); }
     if (e.type === 'log') { fx.burst(16, FX, 0.6, -2.4, 2, 0.8, ['#ffb02e', '#ffe27a'], 0.12, 2, { g: -2, up: 0.2 }); this.kick = { t: 0 }; }
     if (e.type === 'fireOut') for (let i = 0; i < 10; i++) fx.add(FX + rr(-0.4, 0.4), 0.5, -2.6, rr(-0.1, 0.1), rr(0.5, 1), 0.5, 1.8, '#6d666b', 0.6, 0, { delay: i * 0.08, alpha: 0.7 });
+    if (e.type === 'snip') { const h = 1 + this.treeG * 2.6; for (let i = 0; i < 3; i++) fx.burst(12, 4.8, h * (0.5 + i * 0.4), -1.6, 2.2, 1.2, ['#2f8a4e', '#3fae62', '#256b3d'], 0.17, 1, { g: -5, r: 0.7 }); this.treeV -= 3; this.shake = 0.12; }
+    if (e.type === 'gift') fx.burst(14, 4.2, 0.8, -1.5, 2, 0.8, ['#ffe08a', '#ffffff'], 0.16, 2, { g: -2 });
+    if (e.type === 'split') fx.burst(12, e.x, 0.6, e.z, 1.8, 0.7, ['#ffe08a', '#ff9fb0', '#9fe3ff'], 0.17, 2, { g: -2 });
+    if (e.type === 'grab') this.grabT = 0.2;
+    if (e.type === 'throw' || e.type === 'feed') { this.doorT = 0.9; if (e.type === 'feed') { this.carT = 0; if (e.n) for (const d of this.dr) if (d.mode === 'on') { d.mode = 'jump'; d.t = -this.dr.indexOf(d) * 0.12 - 0.25; d.from = d.root.position.clone(); } } }
+    if (e.type === 'throw') for (let i = 0; i < e.n; i++) { const g = this.pile[this.pileN++ % this.pile.length]; g.t = -i * 0.1; g.a = this.me.pos.clone().add(new V3(0.5, 0.9 + i * 0.5, 0)); g.b = new V3(rr(7.4, 9.0), -0.5 + (this.pileN > 8 ? 0.42 : 0) + (this.pileN > 16 ? 0.4 : 0), rr(1.6, 3.4)); g.spin = rr(4, 8); g.ry = rr(0, 6); g.root.visible = true; }
+    if (e.type === 'deerCome') this.dr.forEach((d, i) => { if (i < e.n) { d.mode = 'come'; d.t = -i * 0.13; } });
+    if (e.type === 'deerLand') { this.shake = 0.32; for (let i = 0; i < e.n; i++) { const d = this.dr[i], q = this.roofAt(d.hy); fx.burst(9, d.hx, q[1], q[2], 2, 0.9, '#ffffff', 0.4, 0, { g: -2 }); } }
+    if (e.type === 'treeWakes') { this.treeV = 5; fx.burst(18, 4.8, 1.6, -1.7, 2, 1, ['#ffe08a', '#8ff0a0'], 0.18, 2); }
+    if (e.type === 'rush') this.shake = 0.5;
     if (e.type === 'door') this.doorT = 1;
     if (e.type === 'hot') fx.burst(6, e.x, 1.5, e.z, 1.2, 0.7, '#8fd4ff', 0.12, 1, { g: -5 });
   }
@@ -171,6 +189,30 @@ export class View {
     }
     for (const r of this.san) if (r.id && !live.has(r.id)) { r.id = 0; r.root.visible = false; }
     this.doorT = Math.max(0, this.doorT - dt); this.doorA += ((this.doorT > 0 ? 1.75 : 0) - this.doorA) * (1 - Math.exp(-dt * 10)); this.door.rotation.y = this.doorA;
+    // the tree: grows with a springy wobble, straight up through where the ceiling used to be
+    this.treeV += ((sim.tree.g - this.treeG) * 90 - this.treeV * 11) * dt; this.treeG += this.treeV * dt; const tg = Math.max(0, this.treeG), ang = sim.tree.g > 0.55 ? 1 : 0.35; this.tree.scale.set(1 + tg * 0.62, 1 + tg * 1.45, 1 + tg * 0.62); this.star.scale.set(1.3 / this.tree.scale.x, 1.3 / this.tree.scale.y, 1.3 / this.tree.scale.z); this.tree.position.z = -2.45 + tg * 0.45; this.tree.rotation.z = Math.sin(T * 2.3) * 0.02 * ang * (1 + tg) + (sim.tree.g > 0.55 ? Math.sin(T * 9) * 0.008 : 0);
+    // presents
+    const gl = new Set(); for (const g of sim.gifts) {
+      if (g.st === 'out') continue; let q = this.gf.find(o => o.id === g.id); if (!q) { q = this.gf.find(o => !o.id && o.skin !== -1); if (!q) continue; q.id = g.id; q.ph = rr(0, 6); } gl.add(g.id); const R = q.root; R.visible = true; R.scale.setScalar(1); R.rotation.set(0, 0, 0); q.body.rotation.set(0, 0, 0); q.body.scale.setScalar(1);
+      if (g.st === 'pop') { const k = cl(g.t / 0.55, 0, 1); R.position.set(lerp(g.fx, g.x, k), Math.sin(k * Math.PI) * 1.3, lerp(g.fz, g.z, k)); R.scale.setScalar(0.35 + 0.65 * k); R.rotation.y = k * TAU; }
+      else if (g.st === 'held') { const i = sim.hold.ids.indexOf(g.id), p = this.me.pos, f = this.meFace; R.position.set(p.x + Math.sin(f) * 0.56, p.y + 0.62 + i * 0.56 + Math.abs(Math.cos(this.mePh)) * 0.05, p.z + Math.cos(f) * 0.56); R.rotation.y = f; q.body.rotation.z = Math.sin(T * 5 + i) * 0.05 * (i + 1); }
+      else { const left = g.life - g.t, urge = cl(1 - left / 2.6, 0, 1), hop = Math.abs(Math.sin(T * (3.2 + urge * 7) + q.ph)); R.position.set(g.x, hop * (0.1 + 0.14 * urge), g.z); R.rotation.y = Math.sin(T * 0.7 + q.ph) * 0.5; q.body.scale.set(1 + urge * 0.32 * (0.7 + 0.3 * hop) - hop * 0.05, 1 - urge * 0.12 + hop * 0.08, 1 + urge * 0.1 - hop * 0.05); q.body.rotation.z = Math.sin(T * (8 + urge * 14) + q.ph) * (0.05 + 0.1 * urge); }
+    }
+    for (const q of this.gf) if (q.id && !gl.has(q.id)) { q.id = 0; q.root.visible = false; }
+    for (const g of this.pile) if (g.t < 1.2) { g.t += dt; const k = cl(g.t / 0.7, 0, 1); g.root.visible = true; g.root.position.lerpVectors(g.a, g.b, k); g.root.position.y += Math.sin(k * Math.PI) * 1.5; g.root.rotation.set(k < 1 ? k * g.spin : 0.12, g.ry, k < 1 ? k * 3 : 0.1); if (k >= 1 && !g.hit) { g.hit = 1; fx.burst(8, g.b.x, g.b.y + 0.2, g.b.z, 1.5, 0.7, '#ffffff', 0.35, 0, { g: -2 }); } if (k < 1) g.hit = 0; }
+    // carrot: in the hand, then through the door
+    this.carrotM.visible = sim.hold.kind === 'carrot'; if (this.carrotM.visible) { const p = this.me.pos, f = this.meFace; this.carrotM.position.set(p.x + Math.sin(f) * 0.62, p.y + 0.95, p.z + Math.cos(f) * 0.62); this.carrotM.rotation.set(0.3, f, 0.9); }
+    this.carT += dt; { const k = this.carT / 0.6; this.carrotF.visible = k < 4; this.carrotF.position.set(lerp(6, 8, Math.min(1, k)), k < 1 ? 1 + Math.sin(k * Math.PI) * 1.2 - k * 1.3 : -0.3, lerp(0.9, 2.4, Math.min(1, k))); this.carrotF.rotation.z = Math.min(1, k) * 9; }
+    // reindeer
+    const D = sim.deer, tap = T * (sim.rush ? 13 : 10); this.dr.forEach((d, i) => {
+      if (d.mode === 'off') return; d.t += dt; const R = d.root, q = this.roofAt(d.hy); R.visible = d.t > 0; d.body.rotation.set(0, 0, 0); d.head.rotation.set(0, 0, 0); let run = 0;
+      if (d.mode === 'come') { const k = cl(d.t / 1.2, 0, 1); R.position.set(lerp(d.hx + 9, d.hx, k), q[1] + (1 - k) * (1 - k) * 3.2 + Math.sin(k * Math.PI) * 0.8, lerp(-10, q[2], k)); R.rotation.set(0, lerp(-1.3, 0.35 * Math.sin(i * 2), k), 0); run = 1; if (k >= 1) d.mode = 'on'; }
+      else if (d.mode === 'on') { const s = tap + d.ph, j = Math.abs(Math.sin(s)); R.position.set(d.hx + Math.sin(T * 0.9 + d.ph) * 0.25, q[1] + j * 0.16, q[2]); R.rotation.set(0, Math.sin(T * 0.8 + d.ph) * 0.7, 0); d.body.rotation.z = Math.sin(s) * 0.09; d.head.rotation.set(Math.sin(s * 2) * 0.12, 0, Math.cos(s) * 0.12); d.legs.forEach((l, n) => { l.rotation.x = Math.max(0, Math.sin(s * 2 + (n === 0 || n === 3 ? 0 : Math.PI))) * -0.9; }); if (Math.random() < dt * 2.2) fx.add(R.position.x + rr(-0.3, 0.3), q[1], q[2] + 0.3, rr(-0.6, 0.6), rr(0.4, 1.2), 0.6, 0.8, '#ffffff', 0.3, 0, { g: -3 }); }
+      else if (d.mode === 'jump') { if (d.t < 0) { R.visible = true; } else { const k = cl(d.t / 0.9, 0, 1), tx = 7.6 + (i % 3) * 0.75, tz = 2.1 + (i % 2) * 0.9 + (i % 3) * 0.2; d.to = [tx, tz]; R.position.set(lerp(d.from.x, tx, k), lerp(d.from.y, -0.5, k * k) + Math.sin(k * Math.PI) * 1.4, lerp(d.from.z, tz, k)); R.rotation.set(0, lerp(R.rotation.y, 1.2, 0.2), 0); run = 1; if (k >= 1) { d.mode = 'eat'; d.t = 0; } } }
+      else if (d.mode === 'eat') { R.position.set(d.to[0], -0.5, d.to[1]); R.rotation.set(0, -2 + i * 0.5, 0); d.body.rotation.x = 0.16; d.head.rotation.x = 0.95 + Math.sin(T * 12 + i) * 0.1; if (D.st === 'none') { d.mode = 'go'; d.t = -i * 0.12; d.from = R.position.clone(); } }
+      else if (d.mode === 'go') { const k = Math.max(0, d.t) / 1.5; R.visible = k < 1; R.position.set(d.from.x + k * k * 9, d.from.y + k * k * 9, d.from.z - k * 6); R.rotation.set(-0.35, 2, 0); run = 1; if (k >= 1) { d.mode = 'off'; R.visible = false; } }
+      if (run) d.legs.forEach((l, n) => { l.rotation.x = Math.sin(T * 16 + n * 1.7 + i) * 0.8; }); else if (d.mode === 'eat') d.legs.forEach(l => { l.rotation.x = -0.16; });
+    });
     // log being thrown in
     if (this.kick) { if (!this.logM) { this.logM = mesh([cyl(0.11, 0.11, 0.7, '#6e4529', 0, 0, 0, 0, 0, Math.PI / 2)]); this.S.add(this.logM); } const k = (this.kick.t += dt) / 0.32; this.logM.visible = k < 1; this.logM.position.set(lerp(this.me.pos.x, FX, k), 0.9 + Math.sin(k * Math.PI) * 0.7 - k * 0.6, lerp(this.me.pos.z - 0.3, -2.8, k)); this.logM.rotation.z = k * 8; if (k >= 1) this.kick = null; }
     // the sleepwalker
@@ -179,7 +221,7 @@ export class View {
       this.rise = Math.min(1, this.rise + dt / 0.28); const e = smooth(0, 1, this.rise); let da = (p.face - this.meFace + Math.PI) % TAU - Math.PI; if (da < -Math.PI) da += TAU; this.meFace += da * Math.min(1, dt * 12);
       m.pos.set(lerp(-4.5, p.x, e), Math.sin(e * Math.PI) * 0.7, lerp(1.65, p.z, e)); m.root.position.copy(m.pos); m.root.rotation.set(0, this.meFace, 0);
       const v = Math.hypot(p.vx, p.vz) / 4.7; this.mePh += dt * (3 + v * 11); const s = Math.sin(this.mePh) * v; m.legL.rotation.x = s * 0.9; m.legR.rotation.x = -s * 0.9; m.body.position.y = 0.32 + Math.abs(Math.cos(this.mePh)) * 0.06 * v; m.body.rotation.set(0.06 + v * 0.12, 0, Math.sin(T * 1.6) * 0.06 * (1 - v) + s * 0.05);
-      const a = p.act > 0 ? Math.sin((1 - p.act / 0.35) * Math.PI) : 0; m.armL.rotation.set(-1.5 - a * 0.9 + s * 0.12, 0, 0.12); m.armR.rotation.set(-1.5 - a * 0.9 - s * 0.12, 0, -0.12);
+      const a = p.act > 0 ? Math.sin((1 - p.act / 0.35) * Math.PI) : 0; const hh = sim.hold.kind === 'gift' ? 0.45 : 0; m.armL.rotation.set(-1.5 + hh - a * 0.9 + s * 0.12, 0, 0.12); m.armR.rotation.set(-1.5 + hh - a * 0.9 - s * 0.12, 0, -0.12);
       m.head.rotation.set(0.12 + Math.sin(T * 1.5) * 0.08, 0, Math.sin(T * 1.1) * 0.1);
     }
     if (p.inBed) { m.body.rotation.set(0, 0, 0); m.armL.rotation.set(0, 0, -0.1); m.armR.rotation.set(0, 0, 0.1); m.legL.rotation.x = m.legR.rotation.x = 0; m.head.rotation.set(0, 0.55, 0); }
@@ -191,6 +233,13 @@ export class View {
     this.shake = Math.max(0, this.shake - dt * 0.9); const H = this.home, c = this.cam, foc = this.focus; this.camK = cl(this.camK + (foc ? dt / foc.d : -dt / 0.5), 0, 1); const k = smooth(0, 1, this.camK);
     c.position.copy(H.p); const at = this.at || (this.at = new V3()); at.copy(H.t); if (foc && k > 0) { c.position.lerp(foc.p, k); at.lerp(foc.t, k); }
     c.position.x += Math.sin(T * 0.25) * 0.12 * (1 - k); const sh = this.shake * this.shake * 0.9; c.position.x += Math.sin(T * 47) * sh; c.position.y += Math.sin(T * 39) * sh; c.lookAt(at);
+  }
+  // where a marker floats: always on the thing that is making the noise
+  anchor(id, sim) {
+    const T = this.tmp2 || (this.tmp2 = new V3());
+    if (id === 'window') return T.set(SPOTS.window.ox, 3.55, -3.2); if (id === 'fire') return T.set(FX, 1.95, -2.3); if (id === 'door') return T.set(6.4, 2.95, 0.9); if (id === 'basket') return T.set(5.95, 0.85, 2.9);
+    if (id === 'tree') return T.set(4.8, 1.5 + 1.3 * Math.max(0, this.treeG), -1.7); if (id === 'gift') { const g = sim.nearGift(); return g ? T.set(g.x, 0.95, g.z) : T.set(4.2, 1.2, -1.4); }
+    return T.set(FX, 6.1, -4.0);
   }
   lookAtMe() { const p = this.me.pos; this.focus = { d: 0.55, p: new V3(cl(p.x * 0.9 + 0.9, -4.6, 5), p.y + 2.0, p.z + 5.2), t: new V3(p.x + 1.05, p.y + 1.0, p.z) }; }
   lookAtCalendar(now) { this.focus = { d: now ? 0.001 : 1.2, p: new V3(CAL.x + 0.05, CAL.y + 0.08, CAL.z + 3.1), t: new V3(CAL.x, CAL.y - 0.42, CAL.z) }; if (now) this.camK = 1; }
