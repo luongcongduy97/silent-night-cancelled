@@ -1,0 +1,11 @@
+// Joins everything: clips + titles + music -> trailer.mp4 (1920x1080, 60 fps). Usage: node render.mjs [--out trailer.mp4]
+import { execFileSync } from 'node:child_process'; import { existsSync, readdirSync, writeFileSync } from 'node:fs'; import { dirname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
+import { SEGMENTS, timeline, FPS, W, H, MAX_SEG } from './shots.mjs';
+const here = dirname(fileURLToPath(import.meta.url)), i = process.argv.indexOf('--out'), out = join(here, i < 0 ? 'trailer.mp4' : process.argv[i + 1]), { total } = timeline(), ff = (...a) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...a], { stdio: 'inherit' });
+for (const s of SEGMENTS) { if (s.dur >= MAX_SEG) throw Error(`${s.id} is ${s.dur} s long`); const f = join(here, 'clips', s.id + '.mp4'); if (s.kind === 'thumb') ff('-f', 'lavfi', '-i', `color=black:s=${W}x${H}:r=${FPS}`, '-frames:v', Math.round(s.dur * FPS), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', f); if (!existsSync(f)) throw Error('missing ' + f + ' (node capture.mjs --only ' + s.id + ')'); }
+const n = Math.round(total * FPS), have = readdirSync(join(here, 'titles')).filter(f => /^\d+\.png$/.test(f)).length; if (have !== n) throw Error(`titles/ holds ${have} frames, not ${n}: node titles.mjs`);
+const list = join(here, 'clips/list.txt'); writeFileSync(list, SEGMENTS.map(s => `file '${s.id}.mp4'`).join('\n'));
+ff('-f', 'concat', '-safe', '0', '-i', list, '-framerate', FPS, '-i', join(here, 'titles/%05d.png'), '-i', join(here, 'music.wav'), '-filter_complex',      // blended in RGB, so the reds of the letters stay red; the clips come from JPEGs (BT.601), the film is BT.709
+  `[0:v]setpts=N/${FPS}/TB,scale=in_color_matrix=bt601:in_range=tv,format=gbrp[a];[1:v]format=gbrap[b];[a][b]overlay=format=gbrp:shortest=1,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[v];[2:a]loudnorm=I=-14:TP=-1.2:LRA=11,aresample=48000[s]`,
+  '-map', '[v]', '-map', '[s]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-profile:v', 'high', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-c:a', 'aac', '-b:a', '256k', '-t', total, '-movflags', '+faststart', out);
+console.log(out, total.toFixed(2) + ' s');
