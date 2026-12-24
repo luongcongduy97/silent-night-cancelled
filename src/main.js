@@ -12,7 +12,7 @@ catch (e) { console.error(e); document.getElementById('nogl').hidden = false; th
 
 const at = id => { const v = view.anchor(id, sim); return view.project(v.x, v.y, v.z); };
 let losses = 0;   // every lost night makes the next one a little gentler (up to three steps), a win resets it
-function start(q = quick) { quick = q; sim = new Sim({ night: q ? 90 : undefined, mercy: losses }); view.reset(); ui.show(null); ui.lids(false); ui.clearMarks(); document.getElementById('hud').classList.remove('rush'); mode = 'play'; acc = 0; actQ = false; nights++; audio.unlock(); audio.suspend(false); ui.caption('All was calm...', '', 2.2); view.intro(); }
+function start(q = quick) { quick = q; sim = new Sim({ night: q ? 90 : undefined, mercy: losses }); view.reset(); ui.show(null); ui.blink(); ui.clearMarks(); document.getElementById('hud').classList.remove('rush'); mode = 'play'; acc = 0; actQ = false; nights++; audio.unlock(); audio.suspend(false); ui.caption('All was calm...', '', 2.2); view.intro(); }
 function go(a) {
   audio.unlock(); audio.play('click');
   if (a === 'play') start(false); else if (a === 'quick') start(true); else if (a === 'restart') start();
@@ -44,7 +44,7 @@ function onEvent(e) {
   if (e.type === 'hot') ui.float('Too warm!', view.project(e.x, 1.7, e.z), 'ho');
   if (e.type === 'ho') { ui.float('HO HO HO!', view.project(e.x, 1.8, e.z), 'ho'); const r = view.san.find(s => s.id === e.id); if (r) r.hoT = 0.75; }
   if (e.type === 'noop') ui.float('...mumble...', view.project(sim.player.x, 1.8, sim.player.z), 'z');
-  if (e.type === 'lost') { mode = 'lost'; endT = 0; ui.clearMarks(); ui.hush(); const w = { window: 'The carolers did it. They are very proud.', fire: sim.santasIn > 1 ? `Santa did it. All ${sim.santasIn} of him.` : 'Santa did it. He is not even sorry.', gift: 'The presents did it. They started a family.', tree: 'The tree did it. It has outgrown the house.', roof: 'The reindeer did it. Eight hooves would have been plenty.' }; losses++; ui.text('#lost .when', `It is ${sim.clock()}. Morning is a long way off.`); ui.text('#lost .why', w[sim.culprit()]); setTimeout(() => { if (mode === 'lost') for (const s of sim.santas.slice(0, 4)) if (s.st === 'in') ui.float('...', view.project(s.x, 1.9, s.z), 'ho'); }, 900); }
+  if (e.type === 'lost') { mode = 'lost'; endT = 0; ui.blink(); ui.clearMarks(); ui.hush(); const w = { window: 'The carolers did it. They are very proud.', fire: sim.santasIn > 1 ? `Santa did it. All ${sim.santasIn} of him.` : 'Santa did it. He is not even sorry.', gift: 'The presents did it. They started a family.', tree: 'The tree did it. It has outgrown the house.', roof: 'The reindeer did it. Eight hooves would have been plenty.' }; losses++; ui.text('#lost .when', `It is ${sim.clock()}. Morning is a long way off.`); ui.text('#lost .why', w[sim.culprit()]); setTimeout(() => { if (mode === 'lost') for (const s of sim.santas.slice(0, 4)) if (s.st === 'in') ui.float('...', view.project(s.x, 1.9, s.z), 'ho'); }, 900); }
   if (e.type === 'won') { ui.hush(); losses = 0; wins++; try { localStorage.setItem('snc_nights', wins); } catch (x) { } ui.record(wins); ui.text('#won .twist', wins === 1 ? 'It is still December 24.' : `It is still December 24. That makes ${wins} of them.`); mode = 'won'; endT = 0; ui.clearMarks(); audio.play('alarm', { x: -5.8 }); }
 }
 // ---- input ----
@@ -81,8 +81,8 @@ function frame(now) {
   if (mode === 'pause') { view.render(); return; }
   if (mode === 'play' && view.focus && (sim.t > 0.9 || !sim.player.inBed)) view.focus = null;
   advance(dt); if (mode === 'lost' || mode === 'won') ending(dt);
-  audio.update(sim, mode === 'play'); view.update(sim, dt, mode === 'play', audio); ui.tick(dt);
-  if (mode === 'play') { ui.hud(sim); ui.markers(sim.alerts(), sim.context(), at, press); if (view.note) { ui.float(Math.random() < 0.5 ? '♪' : '♫', view.project(view.note.x, view.note.y, view.note.z), 'note'); view.note = null; } if (view.zzz) { view.zzz = false; if (sim.noise < 70) ui.float('z', view.project(view.me.pos.x + 0.3, view.me.pos.y + 1.7, view.me.pos.z), 'z'); } }
+  view.menu = mode === 'menu'; audio.update(sim, mode === 'play'); view.update(sim, dt, mode === 'play', audio); ui.tick(dt);
+  if (mode === 'play') { ui.hud(sim); ui.markers(sim.alerts(), sim.context(), at, press); if (view.zzz) { view.zzz = false; if (sim.noise < 70) ui.float('z', view.project(view.me.pos.x + 0.3, view.me.pos.y + 1.7, view.me.pos.z), 'z'); } }
   view.render();
 }
 requestAnimationFrame(t => { last = t; document.getElementById('load').remove(); frame(t); });

@@ -39,7 +39,7 @@ Plays in the browser on desktop, and on phones held sideways. Needs WebGL2. No d
 
 ## Comfort
 
-No flashing lights and no jump scares. Volume and music have separate sliders. The camera shakes slightly at some moments.
+No flashing lights and no jump scares. Volume and music have separate sliders. The camera shakes slightly at some moments, and much less if your system asks for reduced motion.
 
 ## AI Disclosure
 

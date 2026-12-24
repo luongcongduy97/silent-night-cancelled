@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { M, TAU, as, ball, cl, grain, merge, put, rbox, tint, wash } from './kit.js';
 import { DETAIL, Figure, carve, chain, clip, egg, fluff, grid, holly, hoop, hug, lathe, lump, melt, mirror, noise, out, plate, reach, rod, rough, shade, skin, slab, starPts, strap, tube } from './sculpt.js';
-import { MAT } from './skins.js';
+import { MAT, boxed, living } from './skins.js';
 export { MAT };
 const { abs, atan2, cos, exp, max, min, sin, sqrt, PI } = Math, V3 = THREE.Vector3;
 export const SKIN = ['#f5c9a6', '#a86f47', '#e2a878', '#7a4e35', '#f8cfab', '#c98d5d', '#91613f'];
@@ -40,7 +40,7 @@ const AT = (W, up = 0.02) => ({ torso: [0, 0, 0], head: [0, 0.72, 0.02], shut: [
 // Rig: root > body > head / arms, root > legs. Faces +z. The design fills the parts; key: people of the same key share geometry
 function person(key, o, design) {
   const W = o.wide || 1, at = AT(W), G = once(key, () => { const F = new Figure(at), go = () => { face(F, o); design(F, o); return F.finish(merge, NEAR); }; return o.cast ? crowd(go) : go(); }), own = !o.cast;
-  const root = new THREE.Group(), body = group(root, 0, 0.32, 0), r = { root, body }, part = (k, p, sh = true) => { const m = mesh(G[k], MAT.toy, sh); m.castShadow = sh && own; p.add(m); return m; };
+  const skinM = living(), armM = living(), root = new THREE.Group(), body = group(root, 0, 0.32, 0), r = { root, body, skin: skinM, J: skinM.userData.uJ.value, S: skinM.userData.uS.value, SA: armM.userData.uS.value }, part = (k, p, sh = true) => { const m = mesh(G[k], sh ? (k[0] === 'a' ? armM : skinM) : MAT.toy, sh); m.castShadow = sh && own; p.add(m); return m; };
   r.torso = part('torso', body); r.head = group(body, 0, 0.72, 0.02); r.skull = part('head', r.head); r.eyesShut = part('shut', r.head, false); r.eyesOpen = part('open', r.head, false); r.eyesShut.visible = false;
   r.mouth = part('mouth', r.head, false); r.mouth.position.set(0, o.mouthY ?? 0.045, (o.mouthZ ?? zs(0, o.mouthY ?? 0.045)) + 0.002);
   const limb = (k, p, x, y) => { const g = group(p, x, y, 0); part(k, g); return g; };
@@ -178,19 +178,30 @@ export function reindeer(i) {
 // ---- presents ----
 const WRAP = [['#d62f3a', '#ffd873', 'dots'], ['#2a8560', '#fff0d6', 'stars'], ['#3672c4', '#ffcf45', 'candy'], ['#8f4db0', '#9fead4', 'dots'], ['#ee8a2a', '#fff6de', 'stripe']], PQ = { dots: 9, stars: 7.5, candy: 7, stripe: 9 };
 const paper = (g, c, k) => { const p = g.attributes.position, Q = new Float32Array(p.count * 2), q = PQ[k]; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = Math.floor(i / (p.count / 6)), a = f < 2, t = f === 2 || f === 3; Q[i * 2] = (a ? z : x) * q; Q[i * 2 + 1] = (t ? z : y) * q; } g.setAttribute('aQ', new THREE.BufferAttribute(Q, 2)); return tint(g, c, [0.42, 0, 0.35, M[k][3]]); };
+const loose = g => { const A = g.attributes.aM.array; for (let i = 3; i < A.length; i += 4) A[i] += 64; return g; };   // belongs to the lid
 const giftGeo = i => once('gift' + (i %= WRAP.length), () => { const [c, t, k] = WRAP[i], L = [], dk = new THREE.Color(c).multiplyScalar(0.9);
-  const lo = paper(put(rbox(0.62, 0.47, 0.62, 0.035, 2), 0, 0.235, 0), c, k), hi = paper(put(rbox(0.69, 0.145, 0.69, 0.03, 1), 0, 0.505, 0), dk, k); wash(lo, (q, x, y) => q.multiplyScalar(0.62 + 0.38 * cl(y * 5 + 0.25, 0, 1) * cl((0.47 - y) * 9, 0.25, 1))); L.push(lo, hi);
-  for (const r of [0, PI / 2]) { const R = g => put(g, 0, 0, 0, 0, r, 0), e = 0.004; L.push(R(tint(put(rbox(0.13, 0.46, 0.638, 0.012), 0, 0.232, 0), t, M.satin)), R(tint(put(rbox(0.135, 0.156, 0.708, 0.014), 0, 0.506 + e, 0), t, M.satin))); for (const s of [-1, 1]) L.push(R(tint(put(new THREE.BoxGeometry(0.012, 0.455, 0.645), s * 0.044, 0.232, 0), new THREE.Color(t).multiplyScalar(0.8), M.satin))); }
-  for (let q = 0; q < 6; q++) { const a = q / 6 * TAU + 0.3, r = 0.2; L.push(tint(put(strap([[0, 0, 0], [0.05, 0.1, 0], [0.16, 0.155, 0], [0.225, 0.085, 0], [0.15, 0.025, 0], [0.02, 0.012, 0]], [0, 0, 1], v => 0.022 + 0.038 * sin(PI * v), 0.007, 10, { nu: 6 }), 0, 0.582, 0, 0, a, q % 2 ? 0.28 : 0.05), t, M.satin)); }
-  for (const a of [0.9, 3.5]) L.push(tint(put(strap([[0, 0.012, 0], [0.1, 0.03, 0], [0.2, 0.012, 0.02], [0.31, 0.03, 0.03]], [0, 0.1, 1], v => 0.03 + 0.012 * v, 0.006, 5, { nu: 6 }), 0, 0.582, 0, 0, a, 0), t, M.satin)); L.push(as(M.satin, ball(0.052, t, 0, 0.645, 0, 1, 0.8, 1)));
+  const lo = paper(put(rbox(0.62, 0.47, 0.62, 0.035, 2), 0, 0.235, 0), c, k), hi = paper(put(rbox(0.69, 0.145, 0.69, 0.03, 1), 0, 0.505, 0), dk, k); wash(lo, (q, x, y) => q.multiplyScalar(0.62 + 0.38 * cl(y * 5 + 0.25, 0, 1) * cl((0.47 - y) * 9, 0.25, 1))); L.push(lo, loose(hi), tint(put(new THREE.BoxGeometry(0.55, 0.004, 0.55), 0, 0.4745, 0), '#ffc95a', [1, 0, 0, 15]));
+  for (const r of [0, PI / 2]) { const R = g => put(g, 0, 0, 0, 0, r, 0), e = 0.004; L.push(R(tint(put(rbox(0.13, 0.46, 0.638, 0.012), 0, 0.232, 0), t, M.satin)), loose(R(tint(put(rbox(0.135, 0.156, 0.708, 0.014), 0, 0.506 + e, 0), t, M.satin)))); for (const s of [-1, 1]) L.push(R(tint(put(new THREE.BoxGeometry(0.012, 0.455, 0.645), s * 0.044, 0.232, 0), new THREE.Color(t).multiplyScalar(0.8), M.satin))); }
+  for (let q = 0; q < 6; q++) { const a = q / 6 * TAU + 0.3, r = 0.2; L.push(loose(tint(put(strap([[0, 0, 0], [0.05, 0.1, 0], [0.16, 0.155, 0], [0.225, 0.085, 0], [0.15, 0.025, 0], [0.02, 0.012, 0]], [0, 0, 1], v => 0.022 + 0.038 * sin(PI * v), 0.007, 10, { nu: 6 }), 0, 0.582, 0, 0, a, q % 2 ? 0.28 : 0.05), t, M.satin))); }
+  for (const a of [0.9, 3.5]) L.push(loose(tint(put(strap([[0, 0.012, 0], [0.1, 0.03, 0], [0.2, 0.012, 0.02], [0.31, 0.03, 0.03]], [0, 0.1, 1], v => 0.03 + 0.012 * v, 0.006, 5, { nu: 6 }), 0, 0.582, 0, 0, a, 0), t, M.satin))); L.push(loose(as(M.satin, ball(0.052, t, 0, 0.645, 0, 1, 0.8, 1))));
   for (const s of [-1, 1]) L.push(tint(put(new THREE.SphereGeometry(0.0835, 14, 4, 0, TAU, 0, PI * 0.23), s * 0.13, 0.335, 0.312, 0.12, 0, -s * 0.12, 1, 1.1, 0.72), new THREE.Color(c).multiplyScalar(0.78), M.satin)); return merge(L); });
 const giftEyes = () => once('eyes', () => merge([...[-1, 1].flatMap(s => [as(M.gloss, ball(0.078, '#ffffff', s * 0.13, 0.335, 0.312, 1, 1.1, 0.7, 16, 10)), as(M.gloss, ball(0.047, INK, s * 0.121, 0.33, 0.35, 1, 1.12, 0.5, 14, 8)), as(M.glow, ball(0.0125, '#ffffff', s * 0.12 + 0.014, 0.352, 0.371)), as(M.matte, ball(0.034, '#ff8f86', s * 0.215, 0.235, 0.309, 1.25, 0.75, 0.25))]), as(M.satin, ball(0.057, '#4a1018', 0, 0.192, 0.322, 1.25, 0.85, 0.35, 12, 8)), as(M.gloss, ball(0.034, '#ee6a74', 0, 0.172, 0.334, 1.25, 0.6, 0.35)), tint(put(rbox(0.036, 0.02, 0.012, 0.005), 0, 0.229, 0.34), '#fffaf0', M.gloss)]));
 export function gift() {          // a pooled present: call wrap(colour) whenever it starts standing in for another one
-  const root = new THREE.Group(), body = group(root), m = mesh(giftGeo(0)), eyes = mesh(giftEyes(), MAT.toy, false); m.castShadow = false; body.add(m, eyes, caster(once('castG', () => merge([new THREE.BoxGeometry(0.6, 0.56, 0.6).translate(0, 0.28, 0), new THREE.SphereGeometry(0.2, 8, 5).scale(1, 0.6, 1).translate(0, 0.62, 0)]))));
-  return { root, body, eyes, id: 0, c: 0, wrap(c) { this.c = c; m.geometry = giftGeo(c); } };
+  const skinM = boxed(), root = new THREE.Group(), body = group(root), m = mesh(giftGeo(0), skinM), eyes = mesh(giftEyes(), MAT.toy, false); m.castShadow = false; body.add(m, eyes, caster(once('castG', () => merge([new THREE.BoxGeometry(0.6, 0.56, 0.6).translate(0, 0.28, 0), new THREE.SphereGeometry(0.2, 8, 5).scale(1, 0.6, 1).translate(0, 0.62, 0)]))));
+  return { root, body, eyes, L: skinM.userData.uL.value, id: 0, c: 0, wrap(c) { this.c = c; m.geometry = giftGeo(c); } };
 }
 
 // ---- carrot: blunt shoulder, growth rings, feathery greens ----
 export const carrotParts = (sd = 0) => { const g = lathe([[0, 0.215], [0.03, 0.222], [0.062, 0.205], [0.078, 0.165], [0.076, 0.11], [0.067, 0.04], [0.055, -0.03], [0.041, -0.1], [0.026, -0.16], [0.011, -0.205], [0, -0.22]], 11, { warp: (a, y) => 1 + 0.035 * sin(y * 110 + sin(a * 2 + sd)) + 0.02 * sin(a * 3 + sd) }), L = [wash(tint(g, '#ff8420', M.satin), (c, x, y) => { c.multiplyScalar(0.92 + 0.12 * sin(y * 110)); c.lerp(new THREE.Color('#d9601a'), cl(-y * 2.2, 0, 0.6)); })]; for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + sd, l = 0.2 + 0.06 * sin(i * 2.7 + sd), k = 0.35 + 0.2 * (i % 2), X = cos(a), Z = sin(a); L.push(tint(strap([[X * 0.012, 0.21, Z * 0.012], [X * l * k * 0.5, 0.21 + l * 0.55, Z * l * k * 0.5], [X * l * k * 1.3, 0.21 + l, Z * l * k * 1.3]], [-Z, 0, X], v => 0.005 + 0.021 * sin(PI * min(1, v * 1.02)) * (0.5 + 0.5 * abs(sin(v * 13))), 0.005, 7, { nu: 4 }), i % 2 ? '#3f9a45' : '#62b851', M.matte)); } return L; };
 export const carrot = () => mesh(once('carrot', () => merge(carrotParts())));
-export { candyGeo };
+// garden shears for a tree that has gone too far
+export function shears() {
+  const root = new THREE.Group(), half = s => { const g = group(root), L = [tint(plate([[-0.012, 0], [0.05, 0.02], [0.062, 0.2], [0.03, 0.42], [-0.012, 0.5]].map(([x, y]) => [x * s, y]), 0.012, 0.006), '#dfe7ee', M.glass), tint(tube([[0, 0, 0], [-0.03 * s, -0.1, 0], [-0.075 * s, -0.24, 0]], 0.014, 8, 7), '#4a5058', M.iron), tint(tube([[-0.07 * s, -0.2, 0], [-0.10 * s, -0.3, 0], [-0.115 * s, -0.42, 0]], 0.032, 8, 9), '#d8303c', M.satin)]; g.add(mesh(L)); return g; };
+  const a = half(1), b = half(-1); root.add(mesh([as(M.gold, ball(0.028, '#f2bf3c', 0, 0, 0.012, 1, 1, 0.6))])); root.visible = false; return { root, set(k) { a.rotation.z = -k; b.rotation.z = k; } };
+}
+export { candyGeo, twigGeo };
+// small loose things for the physics
+const twigGeo = () => { const L = []; for (const [a, l] of [[0, 0.17], [2.2, 0.11], [4.1, 0.12]]) L.push(tint(strap([[0, 0, 0], [cos(a) * l * 0.5, 0.02, sin(a) * l * 0.5], [cos(a) * l, 0, sin(a) * l]], [-sin(a), 0, cos(a)], v => 0.03 * sin(PI * (0.15 + 0.8 * v)), 0.006, 6, { nu: 4 }), a ? '#3f8a4c' : '#2b7240', M.fur)); L.push(tint(tube([[-0.05, 0, 0], [0.06, 0.005, 0]], 0.008, 3, 5), '#6b4630', M.bark)); return merge(L); };
+export const baubleGeo = () => merge([as(M.glass, ball(0.095, '#ffffff', 0, 0, 0, 1, 1, 1, 20, 14)), tint(put(new THREE.CylinderGeometry(0.026, 0.028, 0.034, 10), 0, 0.1, 0), '#ffe08a', M.gold), tint(put(new THREE.TorusGeometry(0.016, 0.004, 5, 10), 0, 0.128, 0), '#ffe08a', M.gold), tint(put(new THREE.TorusGeometry(0.0945, 0.005, 5, 26), 0, 0, 0, PI / 2), '#ffffff', M.gold)]);
+export const clodGeo = (r, sd, m = M.snow) => { const g = tint(lump(r, sd, 0.4), '#ffffff', m); return merge([g]); };
+export const cookieGeo = () => put(cookie(), 0, 0.43, -0.13);

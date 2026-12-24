@@ -1,5 +1,6 @@
 // One surface shader for the whole cast and set. Each vertex says what it is made of (roughness, metal, rim fuzz, pattern: see M in kit.js); weave, knit, fur, grain, frost and printed paper are painted per pixel, so there are no textures to load.
 import * as THREE from 'three';
+const V4 = THREE.Vector4;
 const HEAD = `varying vec4 vM;varying vec2 vQ;varying vec3 vO;
 float hS(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float vN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hS(i),hS(i+vec3(1,0,0)),f.x),mix(hS(i+vec3(0,1,0)),hS(i+vec3(1,1,0)),f.x),f.y),mix(mix(hS(i+vec3(0,0,1)),hS(i+vec3(1,0,1)),f.x),mix(hS(i+vec3(0,1,1)),hS(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -32,38 +33,68 @@ else `;
 const BOTH = `if(id==6){C*=.94+.05*n+.03*m;vec3 u=vO*38.,c=floor(u);float s=hS(c+3.);gE+=vec3(.75,.9,1.)*step(.975,s)*smoothstep(.42,.12,length(u-c-.5))*pow(.5+.5*sin(s*900.+vViewPosition.x*5.+vViewPosition.y*4.),6.)*.9*FADE(.05);gH=.02*n+.008*m;}
 else if(id==16){float k=FADE(.06),r=smoothstep(0.,.32,abs(n-.5));C*=.55+.38*r+.2*m;gH=(.012*r+.003*m)*k;}
 `;
-const paint = leaf => `int id=int(vM.w*255.+.5);float gH=0.,gR=vM.x;vec3 gE=vec3(0.);float gP=max(length(dFdx(vO)),length(dFdy(vO)));vec2 fQ=max(fwidth(vQ),vec2(1e-4));
+const paint = (leaf, more) => `int id=int(vM.w*255.+.5);float gH=0.,gR=vM.x;vec3 gE=vec3(0.);float gP=max(length(dFdx(vO)),length(dFdy(vO)));vec2 fQ=max(fwidth(vQ),vec2(1e-4));
 {vec3 C=diffuseColor.rgb,a=vO*9.,b=a;if(id==16){a=vec3(vQ.x*3.,vQ.y*7.,1.);b=vec3(vQ.x*9.,vQ.y*16.,4.);}${leaf ? '' : 'else ' + SPOTS}
 float n=vN(a),m=vN(b);
 ${leaf ? '' : FULL}${BOTH}${leaf ? LEAF : ''}
-diffuseColor.rgb=C;}`;
+${more}diffuseColor.rgb=C;}`;
 const RIM = `{float f=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);vec3 up=mix(vec3(1.,.50,.26),vec3(.62,.80,1.),smoothstep(-.4,.6,normal.y));
 if(id==14)gE+=vec3(.36,.11,.06)*f*.45;if(id==6)gE+=diffuseColor.rgb*vec3(.05,.09,.2)*(1.-.6*max(normal.y,0.));totalEmissiveRadiance+=(diffuseColor.rgb*.75+.07)*up*f*vM.z*.55+gE;}`;
-function toy(o = {}, leaf = false, more) {
+// x: an extension { key, u (uniforms), vh / v (vertex: declarations / code after the position is known), fh / f / e (fragment: declarations / paint / own light) }. Materials with the same key share one compiled program and differ only in their uniforms.
+function toy(o = {}, leaf = false, x) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, ...o });
   m.onBeforeCompile = s => {
-    s.vertexShader = 'attribute vec4 aM;attribute vec2 aQ;varying vec4 vM;varying vec2 vQ;varying vec3 vO;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvM=aM;vQ=aQ;vO=position;');
+    if (x) Object.assign(s.uniforms, x.u);
+    s.vertexShader = 'attribute vec4 aM;attribute vec2 aQ;varying vec4 vM;varying vec2 vQ;varying vec3 vO;\n' + (x?.vh || '') + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvM=aM;if(vM.w>.25)vM.w-=64./255.;vQ=aQ;vO=position;' + (x?.v || ''));
     const F = (a, b) => { s.fragmentShader = s.fragmentShader.replace(`#include <${a}>`, b); };
-    F('common', '#include <common>\n' + HEAD); F('color_fragment', '#include <color_fragment>\n' + paint(leaf)); F('roughnessmap_fragment', 'float roughnessFactor=clamp(gR,.05,1.);'); F('metalnessmap_fragment', 'float metalnessFactor=vM.y;');
-    F('normal_fragment_maps', leaf ? 'normal=normalize(vNormal);' : 'normal=bmp(-vViewPosition,normal,gH);'); F('emissivemap_fragment', RIM);
+    F('common', '#include <common>\n' + HEAD + (x?.fh || '')); F('color_fragment', '#include <color_fragment>\n' + paint(leaf, x?.f || '')); F('roughnessmap_fragment', 'float roughnessFactor=clamp(gR,.05,1.);'); F('metalnessmap_fragment', 'float metalnessFactor=vM.y;');
+    F('normal_fragment_maps', leaf ? 'normal=normalize(vNormal);' : 'normal=bmp(-vViewPosition,normal,gH);'); F('emissivemap_fragment', (x?.e || '') + RIM);
     F('lights_fragment_maps', leaf ? '' : '#ifdef USE_ENVMAP\nif(material.roughness<.62)radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness);\n#endif');   // only what shines looks at the reflections
-    if (more) more(s);
   };
-  m.customProgramCacheKey = () => 'toy' + (leaf ? 'L' : '') + (more ? 'M' : ''); return m;
+  m.customProgramCacheKey = () => 'toy' + (leaf ? 'L' : '') + (x ? x.key : ''); return m;
 }
 // the wood outside never sees the lamps in the house, so its light is worked out once per vertex: a whole forest for the price of a few pixels
+export const WIND = { value: new V4() };   // time, strength: shared by every tree in the wood
 function grove() {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = s => {
-    s.vertexShader = 'attribute vec4 aM;attribute vec2 aQ;varying vec3 vL;\n' + s.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+    s.uniforms.uT = WIND; s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{float a=uT.x*.8+instanceMatrix[3].x*.35,h=position.y;transformed.x+=(sin(a+h*.5)*.0045+sin(a*2.3+h*1.4)*.0012+.003)*h*h*uT.y;transformed.z+=cos(a*.7+h*.6)*.003*h*h*uT.y;}');
+    s.vertexShader = 'uniform vec4 uT;attribute vec4 aM;attribute vec2 aQ;varying vec3 vL;\n' + s.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
 vL=vec3(aQ,aM.w*255.);{vec3 N=normalize(mat3(instanceMatrix)*normal);vColor.rgb*=mix(vec3(.10,.07,.07),vec3(.23,.29,.47),.5+.5*N.y)+vec3(.60,.49,.37)*max(dot(N,vec3(-.281,.703,.656)),0.);}`);
     s.fragmentShader = 'varying vec3 vL;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 {float w=fwidth(vL.x);if(vL.z>17.5){float s=abs(vL.y),k=smoothstep(.9,.3,w),t=abs(fract(vL.x-s*1.15)-.5)*2.;if(t>mix(1.1,1.08-.75*s,k)&&s>.1)discard;diffuseColor.rgb*=.72+.4*s+.12*(1.-t)*k;}}`);
   };
   m.customProgramCacheKey = () => 'grove'; return m;
 }
-export const MAT = { grove: grove(), toy: toy(), leaf: toy({ side: THREE.DoubleSide }, true), sheet: toy({ side: THREE.DoubleSide }), glow: new THREE.MeshBasicMaterial({ vertexColors: true }), cast: new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }) };   // cast: plain shapes that only throw a shadow, so a crowd is not drawn twice
-export const toyWith = more => toy({}, false, more);
+// lamps are brighter than white, so the lens lets them bleed a little
+const lit = k => new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(k, k, k) });
+export const CLOCK = { value: 0 };   // seconds, for everything that flickers by itself
+function wick() {   // candle flames: the foot stays on the wick, the tip wanders
+  const m = lit(2.3); m.onBeforeCompile = s => { s.uniforms.uT = CLOCK; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{float w=position.x*31.,h=max(0.,position.y-(position.x>2.?2.585:position.x>-.3?2.505:2.625));float a=sin(uT*5.1+w)*.5+sin(uT*8.7+w*1.7)*.3+sin(uT*2.3+w)*.4;transformed.x+=a*h*h*2.6;transformed.z+=cos(uT*4.3+w)*h*h*1.6;transformed.y+=h*(.22*sin(uT*6.3+w*2.)+.12*sin(uT*11.1+w));}'); }; m.customProgramCacheKey = () => 'wick'; return m;
+}
+export const MAT = { grove: grove(), toy: toy(), leaf: toy({ side: THREE.DoubleSide }, true), sheet: toy({ side: THREE.DoubleSide }), glow: lit(1.55), wick: wick(), cast: new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }) };   // cast: plain shapes that only throw a shadow, so a crowd is not drawn twice
+export const toyWith = x => toy({}, false, x);
+// ---- things that give ----
+// somebody alive. uJ: which way the hat (or any hair, pompom, ear above height w) is swinging; uS: soot, heat, light from inside
+export function living() {
+  const u = { uJ: { value: new V4(0, 0, 0, 0.44) }, uS: { value: new V4() } }, m = toy({}, false, { key: 'live', u, vh: 'uniform vec4 uJ;\n', v: '{float h=max(0.,position.y-uJ.w);h=h*h*2.9+h*.22;transformed.xz+=uJ.xy*h;transformed.y-=dot(uJ.xy,uJ.xy)*h*.7;}', fh: 'uniform vec4 uS;\n',
+    f: 'if(uS.x>.004){float q=vN(vO*4.3+7.)*.65+vN(vO*11.)*.35;C=mix(C,C*.10+vec3(.010,.009,.011),uS.x*clamp(smoothstep(.62,.36,q)*.95+.22,0.,.94));gR=mix(gR,1.,uS.x);}', e: 'if(uS.y>.004&&id<2)gE+=vec3(2.2,.30,.03)*uS.y*smoothstep(.16,-.30,vO.y)*(.35+.75*vN(vO*7.));gE+=diffuseColor.rgb*uS.z;' }); m.userData = u; return m;
+}
+// a present: its lid (marked by adding 64 to the pattern number) swings up on the back edge. uL: lift, angle, light from inside
+export function boxed() {
+  const u = { uL: { value: new V4() } }, m = toy({}, false, { key: 'box', u, vh: 'uniform vec4 uL;\n', v: '{if(aM.w>.25){float s=sin(uL.y),c=cos(uL.y);vec3 q=transformed-vec3(0.,.435,-.345);transformed=vec3(q.x,q.y*c+q.z*s,q.z*c-q.y*s)+vec3(0.,.435+uL.x,-.345);vNormal=normalize(normalMatrix*vec3(objectNormal.x,objectNormal.y*c+objectNormal.z*s,objectNormal.z*c-objectNormal.y*s));}}', fh: 'uniform vec4 uL;\n', e: 'gE+=diffuseColor.rgb*vec3(1.,.8,.5)*uL.z*smoothstep(.1,.5,vO.y);' }); m.userData = u; return m;
+}
+// the tree and all that hangs on it bend as one: uW is the lean of the top (x, z), the time and how restless the needles are
+export function swaying() {
+  const u = { uW: { value: new V4() } }, bend = '{float h=position.y*.42;transformed.xz+=uW.xy*h*h;}', x = { key: 'sway', u, vh: 'uniform vec4 uW;\n', v: bend };
+  const leaf = toy({ side: THREE.DoubleSide }, true, { ...x, v: bend + '{float s=abs(aQ.y);transformed+=vec3(sin(uW.z*1.9+position.y*8.+position.x*5.),.6*sin(uW.z*2.6+position.z*9.),cos(uW.z*1.6+position.y*7.+position.z*6.))*.007*s*uW.w;}' }), glow = new THREE.MeshBasicMaterial({ vertexColors: true });
+  glow.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = 'uniform vec4 uW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + bend).replace('#include <color_vertex>', '#include <color_vertex>\nif(position.y<2.36){float q=.5+.5*sin(uW.z*1.35+position.x*9.+position.y*5.);vColor.rgb*=1.1+2.6*q*q;}else vColor.rgb*=2.1;'); }; glow.customProgramCacheKey = () => 'swayG';
+  return { u, leaf, toy: toy({}, false, x), glow };
+}
+// velvet in the wind. uC: how far it blows into the room, time, flutter, which side it hangs on
+export function cloth() {
+  const u = { uC: { value: new V4() } }, m = toy({ side: THREE.DoubleSide }, false, { key: 'cloth', u, vh: 'uniform vec4 uC;\n', v: '{float d=(1.25-position.y)*.4,q=d*d,f=sin(position.x*6.+uC.y*5.2-d*5.)*.6+sin(position.x*11.-uC.y*7.7-d*8.)*.4;transformed.z+=uC.x*(.14*d+.55*q)+uC.z*q*f*.17;transformed.x+=uC.w*uC.x*.16*q+uC.z*q*.05*sin(uC.y*3.1+d*6.);transformed.y+=uC.x*.12*q*d;vNormal=normalize(vNormal+normalMatrix*vec3(-uC.z*q*.9*cos(position.x*6.+uC.y*5.2-d*5.),0.,0.));}' }); m.userData = u; return m;
+}
 
 // what the shiny things see: a night-blue window side, a fire, a ceiling of warm little lights
 export function reflections(renderer) {
