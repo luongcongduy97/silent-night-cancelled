@@ -304,7 +304,7 @@ Lời thoại không ghi tên người nói. Màu chữ trùng với màu chiế
 
 - Lửa, đèn ngủ, dây đèn bốn màu và ánh trăng chiếu xiên qua cửa sổ, có bụi bay trong vệt sáng.
 - Ánh sáng loang quanh chỗ sáng, rừng thông phía sau hơi mờ, không khí rung trên lò sưởi.
-- Càng ồn thì viền màn hình càng ửng lên, báo sắp tỉnh.
+- Càng ồn thì viền màn hình càng ửng đỏ, báo sắp tỉnh.
 
 ### 4.6 Giao diện
 
@@ -362,6 +362,12 @@ Một hộp nhạc cứ cố chơi cho hết bài Silent Night, còn mọi ngư�
 
 ```bash
 git checkout 8f61091 -- src tools docs package.json package-lock.json .gitignore
+```
+
+Sửa xong thì build lại và chép đè lên `index.html`:
+
+```bash
+npm install && npm run build && cp dist/index.html index.html
 ```
 
 | Phần | Tệp ở commit đó |
